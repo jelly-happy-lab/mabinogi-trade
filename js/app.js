@@ -263,7 +263,10 @@
     if (R.noPrice.length) msgs.push(`판매 시세를 입력하면 예상 두카트와 골드가 표시돼요. 게임의 마을별 시세 창에서 확인할 수 있어요.`);
     if (R.guaranteeGold === null) msgs.push("보증서 가격을 입력하면 차익이 계산돼요.");
     if (R.count && gid === "imp3") msgs.push("특별한 보증서의 즉시 획득 두카트는 포함하지 않았어요.");
-    if (R.guaranteeGain !== null && !R.noPrice.length) msgs.push(`이 보증서를 쓰면 ${fmt(Math.abs(R.guaranteeGain))}골드 ${R.guaranteeGain >= 0 ? "이득" : "손해"}예요.`);
+    if (R.guaranteeGain !== null && !R.noPrice.length) {
+      const B = C.bonus(D, bonuses()), more = R.ducats - R.base * B.withoutGuarantee, sum = `${fmt(Math.abs(R.guaranteeGain))}골드 ${R.guaranteeGain >= 0 ? "이득" : "손해"}`;
+      msgs.push(S.top.rate === null ? `이 보증서를 쓰면 ${fmt(more)}두카트를 더 받고, 골드만 보면 ${sum}예요.` : `이 보증서를 쓰면 두카트까지 합쳐 ${sum}예요.`);
+    }
 
     const unpriced = R.noPrice.length && R.noPrice.length === L.filter(l => l.qty > 0).length;
     // 시세를 하나도 안 넣었으면 금액 대신 교환 재료를 얼마나 준비했는지 보여 줌
