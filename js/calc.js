@@ -177,6 +177,28 @@ window.CALC = (function () {
     };
   }
 
+  /*
+    판매처 비교: 같은 짐을 마을마다 팔았을 때. lines = [{ item, qty }], priceAt(마을, 교역품) = 시세 또는 null
+    시세를 모두 아는 마을을 많이 받는 순서로 앞에 두고, 일부만 아는 마을은 뒤에 둠 (모르는 것을 0으로 보고 순위를 매기지 않음)
+    돌려주는 값: [{ town, ducats, gold, have 시세를 아는 종류, total 실은 종류, full }]
+  */
+  function compare(data, lines, priceAt, bonuses) {
+    const load = lines.filter(l => l.qty > 0);
+    return data.towns.map(town => {
+      const known = load.map(l => ({ ...l, price: priceAt(town, l.item) })).filter(l => l.price !== null);
+      const r = summary(data, known, { prices: {}, modes: {}, rates: {} }, bonuses, { rate: null, guaranteePrice: 0 });
+      return { town, ducats: r.ducats, gold: r.gold, have: known.length, total: load.length, full: load.length > 0 && known.length === load.length };
+    }).sort((a, b) => b.full - a.full || (a.full ? b.ducats - a.ducats : b.have - a.have));
+  }
+
+  // 게임 창에서 옮긴 글을 마을별 숫자로. "코르 1,234 시즌 두카트"처럼 마을 이름이 있으면 그 마을에, 숫자만 있으면 from 부터 차례대로
+  function readTowns(data, text, from) {
+    const out = {}, lines = String(text).split(/\r?\n/), num = t => { const m = t.match(/\d[\d,]*/); return m ? Number(m[0].replace(/,/g, "")) : null; };
+    lines.forEach(line => { const town = data.towns.find(t => line.replace(/\s/g, "").includes(t.replace(/\s/g, ""))), v = num(line); if (town && v !== null) out[town] = v; });
+    if (!Object.keys(out).length) (String(text).match(/\d[\d,]*/g) || []).forEach((v, i) => { const town = data.towns[data.towns.indexOf(from) + i]; if (town) out[town] = Number(v.replace(/,/g, "")); });
+    return out;
+  }
+
   // 여러 번 나르는 짐의 합계. 하나라도 모르면 합계도 모름
   function total(list) {
     const add = k => list.reduce((n, r) => n === null || r[k] === null ? null : n + r[k], 0);
@@ -281,5 +303,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

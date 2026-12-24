@@ -156,6 +156,21 @@ button:disabled { opacity: .45; cursor: default; }
 #hero .main, #hero .quiet { min-height: 48px; padding-inline: 20px; }
 .seg[aria-pressed=true] { background: var(--ink); color: #fff; }
 
+/* ---------- 판매처 비교 ---------- */
+#rank .group { margin-top: 14px; } #rank .group > div { justify-content: flex-start; }
+.best { margin: 10px 0 4px; font-size: 16px; } .best b { font-weight: 800; }
+.rank { list-style: none; margin: 6px 0 0; padding: 0; }
+.rank li { display: grid; grid-template-columns: 110px 1fr 130px 92px; align-items: center; gap: 14px; min-height: 40px; border-bottom: 1px solid var(--line); }
+.rank .bar { height: 10px; border-radius: 5px; background: #f5eef8; overflow: hidden; } .rank .bar i { display: block; height: 100%; border-radius: 5px; background: #b9a2e2; }
+.rank li:first-child:not(.part) .bar i { background: var(--ink); } .rank .sum { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.rank .part { color: var(--soft); } .rank .part .sum { font-weight: 500; font-size: 13px; } .rank em { font-style: normal; font-weight: 700; font-size: 13px; padding: 0 6px; } .rank button { font-size: 13px; } .rank em, .rank button { justify-self: center; }
+.rank .on { background: #fbf8fc; }
+.picker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 10px; } .picker > b { width: 74px; font: 400 16px Jua, sans-serif; }
+.picker button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; background: none; } .picker button:hover { background: #f5eef8; } .picker button[aria-pressed=true] { background: #efe5f5; font-weight: 700; }
+.picker i { width: 28px; height: 28px; } .picker small { color: var(--soft); font-weight: 500; }
+.towns { margin-top: 16px; padding: 16px 18px 20px; border-radius: 14px; background: #f8f4fa; } .now { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; } .now b { font: 400 19px Jua, sans-serif; } .now .pic { margin: 0; background: #fff !important; } .now button { margin-left: auto; font-size: 13px; }
+.towngrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 10px 16px; } .towngrid input { text-align: right; }
+
 /* ---------- 재료 준비 ---------- */
 .tick { display: inline-flex; gap: 9px; align-items: center; cursor: pointer; }
 .pic { flex: none; width: 36px; height: 36px; margin-block: -7px; } .pic:not(:empty) { padding: 3px; border-radius: 10px; background: #f6f0f9; }
@@ -224,7 +239,9 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
   main table:not(.market) tr.group { display: block; position: sticky; top: var(--top, 0px); z-index: 1; padding: 0; border: 0; background: #fff; }
   .group th { display: block; position: static; } .group b { white-space: nowrap; }
   .group div:has(.acts) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } .group [data-fit] { order: 3; width: 100%; } .market thead th { top: 0; }
-  #tabs { gap: 14px; } #tabs button { padding-inline: 0; font-size: 14px; }
+  #tabs { gap: 11px; } #tabs button { padding-inline: 0; font-size: 13.500px; white-space: nowrap; }
+  .rank li { grid-template-columns: 74px 1fr 84px 74px; gap: 8px; } .rank em, .rank button { padding: 0; font-size: 12.500px; } .rank .sum { font-size: 14px; }
+  .picker > b { width: 100%; } .towns { padding: 14px; } .towngrid { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, auto); }
   .compact #hero { height: 270px; } .compact .walker { width: 190px; } .compact .land { left: -520px; }
   .market-area { display: block; } .market .sum, .market .kind { display: none; } .market .cnt { width: 56px; } .market .optcol { display: none; } .market .under { display: block; } .market .num { width: 96px; } .market .end { width: 88px; }
   #detail { position: static; } #detail.open { position: fixed; z-index: 4; inset: auto 0 0; max-height: 58vh; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px #43285f33; }
