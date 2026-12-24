@@ -11,7 +11,7 @@
   // ---------- 저장 ----------
   const defaults = () => ({
     top: { dest: "코르", grade: "ok", rate: null, minutes: null, snow: null },
-    posts: [],
+    posts: ["pera"],
     load: { transport: "alpaca", partner: "none", grandmaster: true, cover: false, extraSlots: null, extraWeight: null },
     bonus: { mastery: 15, harmony: null, william: null, other: null, guarantee: "none", double: false },
     guaranteePrice: {},
@@ -23,7 +23,7 @@
     qty: {},   // 실을 개수
     have: {},  // 가진 재료 개수
     // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주
-    prep: { tab: "goods", scope: "load", view: "skill", pick: "", week: null, start: 0 }
+    prep: { tab: "goods", scope: "load", view: "skill", pick: "", week: null }
   });
   let S = defaults();
   let canSave = true;
@@ -36,12 +36,17 @@
   } catch (e) { S = defaults(); }
   // 넥슨 데이터는 30일 안에 새로 받아야 해서, 오래된 자동 시세는 비움
   Object.keys(S.auto).forEach(n => { if (Date.now() - S.auto[n] > 30 * 864e5) { delete S.auto[n]; delete S.prices[n]; } });
-  // 예전 기본값(페라, 칼리다)이 저장된 채로 남지 않게 한 번만 비움
-  if (!S.prep.start) { if (!Object.values(S.qty).some(q => q > 0)) S.posts = []; S.prep.start = 1; }
+  // 교역소 선택은 저장하지 않음. 새 창은 늘 첫 교역지인 페라로 시작하고, 같은 창에서는 새로고침하거나 경매장에 다녀와도 그대로 둠
+  const PICK = "mabi-trade-posts";
+  S.posts = ["pera"];
+  try { S.posts = JSON.parse(sessionStorage.getItem(PICK)).filter(p => D.posts.some(x => x.id === p)); } catch (e) { S.posts = ["pera"]; }
   // 제작법이 없는 재료는 제작으로 고를 수 없음
   Object.keys(S.modes).forEach(n => { if (S.modes[n] === "craft" && !D.recipes[n]) delete S.modes[n]; });
+  let quiet = false; // 다른 창의 값을 받아 그릴 때는 다시 저장하지 않음 (두 창이 주고받기를 반복하지 않게)
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; }
+    if (quiet) return;
+    try { localStorage.setItem(KEY, JSON.stringify({ ...S, posts: undefined })); } catch (e) { canSave = false; }
+    try { sessionStorage.setItem(PICK, JSON.stringify(S.posts)); } catch (e) { /* 새로고침 때 페라로 돌아갈 뿐 */ }
   }
 
   // ---------- 도우미 ----------
@@ -548,6 +553,16 @@
     return true;
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && newWeek()) { buildGoods(); refresh(); } });
+
+  // 다른 창에서 고친 값을 이 창에도 반영해서, 두 창이 서로의 값을 덮어쓰지 않게 함. 고른 교역소와 보던 탭은 창마다 따로
+  window.addEventListener("storage", e => {
+    if (e.key !== KEY || !e.newValue) return;
+    try {
+      const other = JSON.parse(e.newValue), mine = { posts: S.posts, prep: S.prep };
+      S = Object.assign(defaults(), other, { posts: mine.posts, prep: { ...mine.prep, week: other.prep.week } });
+    } catch (x) { return; }
+    buildSettings(); buildGoods(); buildMats(); quiet = true; refresh(); quiet = false; weather();
+  });
 
   newWeek(); buildSettings(); buildGoods(); buildMats(); refresh(); weather(); showTab();
 })();

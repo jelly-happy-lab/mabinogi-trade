@@ -5,7 +5,8 @@
 :root { --ink: #43285f; --soft: #6c5a7c; --line: #eee3f0; --edge: #a592b5; --bad: #b3163c; --focus: #e0730f; }
 * { box-sizing: border-box; word-break: keep-all; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
-html { scroll-padding: calc(var(--top, 0px) + 90px) 0 20px; }
+/* 내용이 짧을 때도 스크롤 막대 자리를 남겨서 화면 너비가 바뀌지 않게 함 */
+html { overflow-y: scroll; scroll-padding: calc(var(--top, 0px) + 90px) 0 20px; }
 body { margin: 0; background: #fff; color: var(--ink); font: 15px/1.55 "Pretendard Variable", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
 .in { max-width: 1240px; margin-inline: auto; padding-inline: 24px; }
 h1, h2, h3, p { margin: 0; }
