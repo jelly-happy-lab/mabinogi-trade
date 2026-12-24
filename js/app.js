@@ -209,20 +209,21 @@
     const what = showProfit ? "남는 차익" : "받는 시즌 두카트";
     if (R.count && S.top.rate === null) msgs.push("1두카트의 골드 가치를 넣으면 재료비까지 뺀 차익이 나와요.");
 
-    $("money").innerHTML = `${S.top.dest}에서 팔면 ${what}<b>${amount}</b>`;
-    $("signFrom").textContent = S.posts.map(p => D.posts.find(x => x.id === p).name).join(", ") || "출발지";
-    $("signTo").textContent = S.top.dest;
-    const facts = [
-      ["sum", amount],
+    const span = f => `<span class="${f[0]}">${f[1]}</span>`;
+    const fit = [
       [R.slots > cap.slots ? "bad" : "", `${fmt(R.slots)} / ${fmt(cap.slots)}칸`],
       [R.weight > cap.weight ? "bad" : "", `무게 ${fmt(R.weight)} / ${fmt(cap.weight)}`]
     ];
+    $("money").innerHTML = `${S.top.dest}에서 팔면 ${what}<b>${amount}</b><p>${fit.map(span).join("")}</p>`;
+    // sum: 큰 금액이 화면 밖으로 나갔을 때만 보임, start: 그 반대
+    const facts = [["sum", amount], ...fit.map(f => ["sum " + f[0], f[1]])];
+    if (!R.count) facts.push(["start", "아래에 시세를 넣고 '자동으로 채우기'를 눌러 보세요."]);
     if (R.count && showProfit) facts.push(["", `판매 ${fmt(R.ducats)}두카트`]);
     if (R.count) facts.push(["", `재료비 ${fmt(R.cost)}골드`]);
     if (R.count && gid !== "none") facts.push(["", R.guaranteeGold === null ? "보증서 가격 필요" : `보증서 ${fmt(R.guaranteeGold)}골드`]);
     if (R.count && S.top.rewardGold) facts.push(["", `함께 받는 골드 ${fmt(S.top.rewardGold)}`]);
     if (perHour) facts.push(["", "1시간에 " + (showProfit ? fmt(R.profit * perHour) + "골드" : fmt(R.ducats * perHour) + "두카트")]);
-    $("numbers").innerHTML = facts.map(f => `<span class="${f[0]}">${f[1]}</span>`).join("");
+    $("numbers").innerHTML = facts.map(span).join("");
     $("errors").textContent = errors.join(" ");
     $("messages").innerHTML = msgs.map(m => `<p>${m}</p>`).join("") + `<p id="fillMsg" hidden></p>`;
     $("loadSummary").textContent = `${D.transports.find(t => t.id === S.load.transport).name}, ${cap.slots}칸, 무게 ${fmt(cap.weight)}, 판매 보너스 +${C.bonus(D, bonuses()).pct}%${S.bonus.double ? ", 2배 이벤트" : ""}`;
@@ -232,7 +233,9 @@
     L.filter(l => l.qty > 0).sort((a, b) => b.item.tier - a.item.tier).forEach(l => {
       for (let n = l.qty; n > 0 && boxes.length < 60; n -= l.item.stack) boxes.push({ tier: l.item.tier, count: Math.min(n, l.item.stack) });
     });
-    PIXEL.cargo(boxes, cap.slots);
+    SCENE.cargo(boxes, cap.slots);
+    // 풍경은 마지막에 고른 교역소. 하나도 안 골랐으면 페라
+    SCENE.place(S.posts[S.posts.length - 1] || "pera");
 
     if ($("shopping")) {
       const s = C.shopping(D, L, M);
@@ -252,7 +255,7 @@
   // 눈: 따로 고르지 않았으면 12월부터 2월까지 내림
   const snowing = () => S.top.snow === null ? [11, 0, 1].includes(new Date().getMonth()) : S.top.snow;
   function weather() {
-    PIXEL.weather(snowing());
+    SCENE.weather(snowing());
     document.querySelector('[data-act="snow"]').textContent = snowing() ? "눈 그치기" : "눈 내리기";
   }
 
