@@ -1,0 +1,23 @@
+name: 경매장 호출 수 재기 (한 번만)
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/measure.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: prices
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch --depth=1 origin prices && git show FETCH_HEAD:prices.json > "$RUNNER_TEMP/prices.json"
+      - env:
+          NEXON_API_KEY: ${{ secrets.NEXON_API_KEY }}
+        run: node .github/measure.mjs "$RUNNER_TEMP"
+      - run: |
+          git checkout -q --orphan prices-new && git rm -rfq --cached . && cp "$RUNNER_TEMP/prices.json" "$RUNNER_TEMP/measure.json" . && git add -f prices.json measure.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "재료 시세"
+          git push -qf origin prices-new:prices
