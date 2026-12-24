@@ -23,10 +23,21 @@ window.AUCTION = (function () {
   };
   const fail = code => Object.assign(new Error(ERRORS[code] || `조회하지 못했어요 (${code}). 잠시 후 다시 시도해 주세요.`), { code });
 
+  // 이 기기에서 오늘 몇 번 조회했는지
+  const COUNT = "mabi-auction-count", today = () => new Date().toLocaleDateString("sv-SE");
+  function used(add) {
+    let c = null;
+    try { c = JSON.parse(load(COUNT)); } catch (e) { c = null; }
+    if (!c || c.day !== today()) c = { day: today(), n: 0 };
+    if (add) { c.n++; store(COUNT, JSON.stringify(c)); }
+    return c.n;
+  }
+
   let last = 0;
   async function call(path, params) {
     const key = load(KEY);
     if (!key) throw fail("KEY");
+    used(true);
     // 1초에 5번을 넘지 않게 간격을 둠
     const gap = last + 260 - Date.now();
     last = Math.max(Date.now(), last + 260);
@@ -97,5 +108,5 @@ window.AUCTION = (function () {
       .sort((a, b) => sort(a) - sort(b));
   }
 
-  return { call, exact, shared, market, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
+  return { call, used, exact, shared, market, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
 })();

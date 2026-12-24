@@ -13,6 +13,9 @@ window.CALC = (function () {
     return list.map(i => ({ ...i, post: postId, postName: post.name, key: postId + ":" + i.name }));
   }
 
+  // 조달 방법을 고르지 않은 재료의 기본값. 직접 만드는 6티어 재료는 own, 나머지는 auto
+  const defaultMode = (data, name) => data.selfMade.includes(name) || name.startsWith("탈틴 농장") ? "own" : "auto";
+
   // 최대 칸 수와 무게
   function capacity(data, load) {
     const t = data.transports.find(x => x.id === load.transport);
@@ -46,7 +49,7 @@ window.CALC = (function () {
       const rate = market.rates[name] === undefined ? 100 : market.rates[name];
       if (!missing.length && rate > 0) craft = sum / (recipe.out || 1) / (rate / 100);
     }
-    const mode = market.modes[name] || "auto";
+    const mode = market.modes[name] || defaultMode(data, name);
     let method = mode, cost;
     if (mode === "buy") cost = buy;
     else if (mode === "craft") cost = craft;
@@ -129,18 +132,22 @@ window.CALC = (function () {
   /*
     한 교역소의 짐을 최대 이익으로 채움. list = [{ item, price, left }], rate = 1두카트의 가치
     이익 = 두카트 가치 + 받는 골드 - 재료비. 이익이 없는 것은 싣지 않음
+    6티어는 재료비와 상관없이 먼저 싣고, 남은 자리를 최대 이익으로 채움 (재료가 비싸도 6티어를 빼지는 않음)
     돌려주는 값: { qty: {key: 개수}, out: [재료비가 더 커서 뺀 이름], unknown: [시세를 몰라 뺀 이름], tier: 모두 몰라서 티어순으로 채웠는지 }
   */
   function bestFill(data, list, market, bonuses, rate, cap) {
-    const mul = bonus(data, bonuses).multiplier, out = [], unknown = [];
+    const mul = bonus(data, bonuses).multiplier, out = [], unknown = [], first = [];
     const rows = list.map(({ item, price, left }) => {
       const cost = itemCost(data, item, market).cost, known = price !== null && cost !== null;
       const value = known ? price * mul * (rate + goldRate(data, item)) - cost : 0;
+      if (item.season) { if (left > 0) first.push({ key: item.key, tier: item.tier, price, max: Math.floor(left), stack: item.stack, weight: item.weight }); return null; }
       if (left > 0 && !known) unknown.push(item.name); else if (left > 0 && value <= 0) out.push(item.name);
       return { key: item.key, tier: item.tier, price, value, max: Math.floor(left), stack: item.stack, weight: item.weight };
-    });
+    }).filter(Boolean);
+    const top = tierLoad(first, cap), rest = { ...cap };
+    first.forEach(i => { const q = top[i.key] || 0; rest.slots -= slotsFor(q, i.stack); rest.weight -= q * i.weight; });
     const tier = unknown.length > 0 && unknown.length === rows.filter(r => r.max > 0).length;
-    return { qty: tier ? tierLoad(rows, cap) : bestLoad(rows, cap), out, unknown, tier };
+    return { qty: { ...top, ...(tier ? tierLoad(rows, rest) : bestLoad(rows, rest)) }, out, unknown, tier };
   }
 
   // 짐 전체 결과. lines = [{ item, qty, price }], rate = 1두카트의 골드 가치(null이면 받은 골드만 셈)
@@ -192,7 +199,7 @@ window.CALC = (function () {
       const canCraft = data.recipes[name] && !seen.includes(name);
       const r = material(data, name, market, seen);
       // 시세를 모르면 만들 수 있는 것은 만들기로 봄
-      const auto = (market.modes[name] || "auto") === "auto";
+      const auto = (market.modes[name] || defaultMode(data, name)) === "auto";
       let method = auto && r.cost === null && canCraft ? "craft" : r.method;
       if (method === "craft" && !canCraft) method = "buy";
       const row = rows[name] || (rows[name] = { name, need: 0, short: 0, method, direct: false, uses: [] });
@@ -274,5 +281,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

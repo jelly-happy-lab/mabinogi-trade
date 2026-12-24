@@ -13,7 +13,7 @@
     top: { dest: "코르", grade: "ok", rate: null, minutes: null, snow: null },
     posts: ["pera"],
     load: { transport: "alpaca", partner: "none", grandmaster: true, cover: false, extraSlots: null, extraWeight: null },
-    bonus: { mastery: 15, harmony: null, william: null, other: null, guarantee: "none", double: false },
+    bonus: { mastery: 15, harmony: null, william: null, other: null, guarantee: "imp2", double: false },
     guaranteePrice: {},
     speed: { outfit: null, robe: false, potion: false, shoes: false, ship: false },
     auto: {},  // 경매장에서 받은 시세와 받은 시각. 직접 넣은 시세는 여기에 없음
@@ -23,8 +23,8 @@
     qty: {},   // 실을 개수
     hand: {},  // 실을 개수를 직접 정한 교역소. 여기에 없으면 최대 이익으로 저절로 채움
     have: {},  // 가진 재료 개수
-    // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주
-    prep: { tab: "goods", scope: "load", view: "skill", pick: "", week: null }
+    // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주. base: 기본값을 바꾼 차례
+    prep: { tab: "goods", scope: "load", view: "skill", pick: "", week: null, base: 1 }
   });
   let S = defaults();
   let canSave = true;
@@ -34,6 +34,8 @@
       if (Array.isArray(S[k])) { if (Array.isArray(saved[k])) S[k] = saved[k].filter(p => D.posts.some(x => x.id === p)); }
       else Object.assign(S[k], saved[k]);
     });
+    // 보증서 기본값이 "사용 안 함"이던 때의 저장값은 한 번만 새 기본값으로 바꿈
+    if (saved && !(saved.prep || {}).base && S.bonus.guarantee === "none") S.bonus.guarantee = "imp2";
     // 예전에 채워 둔 짐은 직접 정한 것으로 보고 바꾸지 않음
     if (saved && !saved.hand) Object.keys(S.qty).forEach(k => { if (S.qty[k] > 0) S.hand[k.split(":")[0]] = true; });
   } catch (e) { S = defaults(); }
@@ -283,8 +285,8 @@
       [over.length ? "bad" : "", `무게 ${fmt(R.weight)} / ${fmt(cap.weight * trips)}`]
     ];
     $("money").innerHTML = `${unpriced && !showProfit ? "교환 재료 준비" : `${S.top.dest} ${what}`}<b>${amount}</b><p>${fit.map(span).join("")}</p>`;
-    // 스크롤 위치와 상관없이 늘 같은 내용을 보여 줘서 줄이 흔들리지 않게 함
-    const facts = [["", unpriced && !showProfit ? "교환 재료 " + amount : amount], ...fit.map(f => ["fit " + f[0], f[1]])];
+    // 무게는 첫 화면과 교역소 제목 줄에 있어서 뺌. 스크롤 위치와 상관없이 늘 같은 내용을 보여 줘서 줄이 흔들리지 않게 함
+    const facts = [["", unpriced && !showProfit ? "교환 재료 " + amount : amount], ...fit.slice(0, -1).map(f => ["fit " + f[0], f[1]])];
     if (R.count && showProfit) facts.push(["", `판매 ${fmt(R.ducats)}두카트`]);
     // 시세를 모르는 재료가 있으면 공짜로 보이지 않게 알려 줌
     if (R.count) facts.push(["", !R.noCost.length ? `재료비 ${fmt(R.cost)}골드` : R.cost ? `재료비 ${fmt(R.cost)}골드 (일부 미입력)` : "재료 시세 미입력"]);
@@ -337,7 +339,7 @@
       if (!g) groups.push(g = { id: title, title, rows: [] });
       g.rows.push({ ...r, before: 0, upto: r.need });
     });
-    const order = S.prep.view === "method" ? ["제작", "구매", "직접 획득"] : groups.map(g => g.id).filter(t => !last.includes(t)).sort().concat(last);
+    const order = S.prep.view === "method" ? ["제작", "구매", METHOD.own] : groups.map(g => g.id).filter(t => !last.includes(t)).sort().concat(last);
     return groups.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   }
 
@@ -349,24 +351,23 @@
     const rows = C.prep(D, L, M, S.have), sets = prepGroups(rows, L);
     const shown = sets.some(g => g.id === S.prep.pick) ? sets.filter(g => g.id === S.prep.pick) : sets;
     const all = shown.flatMap(g => g.rows), done = list => list.filter(r => r.short <= 0).length;
-    // 교환 재료를 전부 살 때와 추천대로 준비할 때의 차이
-    const auto = { ...M, modes: {} };
-    const saved = rows.filter(r => r.direct).reduce((n, r) => { const c = C.material(D, r.name, auto); return n + (c.buy !== null && c.cost !== null ? (c.buy - c.cost) * r.short : 0); }, 0);
+    // 교환 재료를 전부 살 때와 지금 조달 방법대로 준비할 때의 차이
+    const saved = rows.filter(r => r.direct).reduce((n, r) => { const c = C.material(D, r.name, M); return n + (c.buy !== null && c.cost !== null ? (c.buy - c.cost) * r.short : 0); }, 0);
     // 다시 그려도 입력하던 칸을 잃지 않게 기억해 둠. 같은 재료가 두 교역소에 나올 수 있어 몇 번째인지도 기억
     const el = document.activeElement, twins = (g, k) => [...$("prep").querySelectorAll("[data-k]")].filter(e => e.dataset.k === k && e.dataset.g === g);
     const at = el && el.closest("#prep") && el.dataset.k ? { g: el.dataset.g, k: el.dataset.k, v: el.value, pos: el.selectionStart, n: twins(el.dataset.g, el.dataset.k).indexOf(el) } : null;
     const again = el && el.closest("#prep") && ["scope", "view", "pick", "ready"].find(a => a in el.dataset), value = again && el.dataset[again];
     const seg = (attr, list, now) => list.map(([id, t]) => `<button type="button" class="seg" data-${attr}="${id}" aria-pressed="${now === id}">${t}</button>`).join("");
-    const row = r => { const c = D.recipes[r.name], mode = S.modes[r.name] || "auto", v = C.material(D, r.name, M), both = v.buy !== null && v.craft !== null; // 둘 다 알아야 추천
+    const row = r => { const c = D.recipes[r.name], mode = S.modes[r.name] || C.defaultMode(D, r.name), v = C.material(D, r.name, M), both = v.buy !== null && v.craft !== null; // 둘 다 알아야 추천
       return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><span>${r.name}</span></label>${c ? `<small>${S.prep.view === "skill" ? "" : c.skill + ": "}${recipeText(c)}</small>` : ""}${shopText(r.name)}<small>사용처: ${names3(r.uses)}</small></td>
         <td class="num" data-l="필요"><span>${fmt(r.need)}</span></td>
         <td class="num" data-l="보유"><input inputmode="numeric" autocomplete="off" data-g="have" data-k="${r.name}" data-t="num" data-int="1" aria-label="${r.name} 보유 수량" value="${S.have[r.name] === undefined ? "" : fmt(S.have[r.name])}"></td>
         <td class="num" data-l="부족"><b>${r.short > 0 ? fmt(r.short) : "완료"}</b></td>
-        <td class="wide" data-l="조달"><select data-g="modes" data-k="${r.name}" aria-label="${r.name} 조달 방법">${[["auto", mode === "auto" ? `${both ? "추천" : "자동"} (${METHOD[r.method]})` : both ? "추천" : "자동"], ["buy", "구매"], ...(c ? [["craft", "제작"]] : []), ["own", "직접 획득"]].map(o => `<option value="${o[0]}"${mode === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select><small>${advice(r, M)}</small></td></tr>`; };
+        <td class="wide" data-l="조달"><select data-g="modes" data-k="${r.name}" aria-label="${r.name} 조달 방법">${[["auto", mode === "auto" ? `${both ? "추천" : "자동"} (${METHOD[r.method]})` : both ? "추천" : "자동"], ["buy", "구매"], ...(c ? [["craft", "제작"]] : []), ["own", r.name.startsWith("탈틴 농장") ? "직접 제작" : METHOD.own]].map(o => `<option value="${o[0]}"${mode === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select><small>${advice(r, M)}</small></td></tr>`; };
     $("prep").innerHTML = `<div class="head"><h2>재료 준비</h2><div class="buttons" role="group" aria-label="준비 목록 기준">${seg("scope", [["load", "이번 적재"], ["week", "주간 전체"]], S.prep.scope)}</div></div>
       ${rows.length ? `<div class="buttons" role="group" aria-label="묶는 기준">${seg("view", VIEWS, S.prep.view)}</div>
       <div class="picks" role="group" aria-label="골라 보기">${[{ id: "", title: "전체", rows: sets.flatMap(g => g.rows) }, ...sets].map(g => `<button type="button" data-pick="${g.id}" aria-pressed="${(shown === sets ? "" : S.prep.pick) === g.id}">${g.title} <span>${done(g.rows)}/${g.rows.length}</span></button>`).join("")}</div>
-      <p>${all.length}종 중 <b>${done(all)}종</b> 준비 완료${shown === sets && saved >= 1 ? `. 추천대로 조달하면 교환 재료를 모두 구매할 때보다 <b>${fmt(saved)}골드</b> 절약` : ""}</p>
+      <p>${all.length}종 중 <b>${done(all)}종</b> 준비 완료${shown === sets && saved >= 1 ? `. 이대로 조달하면 교환 재료를 모두 구매할 때보다 <b>${fmt(saved)}골드</b> 절약` : ""}</p>
       <table class="prep"><thead><tr><th>재료</th><th class="num">필요</th><th class="num">보유</th><th class="num">부족</th><th class="wide">조달</th></tr></thead>
       ${shown.map(g => `<tbody><tr class="group"><th colspan="5"><div><b>${g.title}</b><span>${done(g.rows)} / ${g.rows.length}종 완료</span></div></th></tr>${g.rows.map(row).join("")}</tbody>`).join("")}</table>` : `<p>${!items().length ? "교역소를 선택해 주세요." : week ? "이번 주 교환을 모두 마쳤어요." : "교역품을 적재하면 필요한 재료가 표시돼요."}</p>`}`;
     if (at) {
@@ -495,6 +496,10 @@
     refresh();
     if (again) { again = false; if (!stop) loadPrices(true); }
   }
+
+  // 키보드로 옮겨 다닐 때만 선택 테두리를 보여 줌
+  document.addEventListener("keydown", e => { if (e.key === "Tab" || e.key.startsWith("Arrow")) document.body.classList.add("keys"); });
+  document.addEventListener("pointerdown", () => document.body.classList.remove("keys"));
 
   document.addEventListener("click", e => {
     const b = e.target.closest("button");

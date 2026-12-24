@@ -143,7 +143,8 @@
     $(id).innerHTML = `<option value="">전체 (${fmt(found.length)})</option>` + [...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `<option value="${esc(k)}"${k === value ? " selected" : ""}>${esc(k)} (${fmt(c)})</option>`).join("");
   }
 
-  async function search(text, more, again) {
+  // exact: 둘러보기에서 고른 아이템. 이름을 정확히 알아서 한 번만 조회하면 됨
+  async function search(text, more, again, exact) {
     const { words, keywords } = A.spellings(text);
     if (busy) return;
     if (!words.length) return say("아이템 이름을 입력해 주세요.", true);
@@ -155,16 +156,16 @@
     const kept = recent.get(word), reuse = !more && !again && fresh(word);
     if (!reuse) say("조회 중");
     // 전에 찾은 검색어는 결과가 있던 띄어쓰기만 다시 조회함
-    const todo = reuse ? [] : more ? cursors : (kept && kept.good.length ? kept.good : keywords).map(keyword => ({ keyword })), rest = [], good = more && kept ? kept.good.slice() : [];
+    const todo = reuse ? [] : more ? cursors : (kept && kept.good.length ? kept.good : exact ? [{ item_name: text }] : keywords.map(keyword => ({ keyword }))), rest = [], good = more && kept ? kept.good.slice() : [];
     if (reuse) { found = kept.found; rest.push(...kept.cursors); }
     let error = null;
     for (const q of todo) {
       if (error) { if (q.cursor) rest.push(q); continue; }
       try {
-        const r = await A.call("keyword-search", q);
+        const { cursor, ...query } = q, r = await A.call(q.item_name ? "list" : "keyword-search", q);
         found = found.concat(r.items);
-        if (r.items.length && !good.includes(q.keyword)) good.push(q.keyword);
-        if (r.next) rest.push({ keyword: q.keyword, cursor: r.next });
+        if (r.items.length && !good.some(g => g.item_name === query.item_name && g.keyword === query.keyword)) good.push(query);
+        if (r.next) rest.push({ ...query, cursor: r.next });
       } catch (e) {
         // 띄어쓰기를 바꿔 본 검색어는 넥슨이 모르는 이름일 수 있어서 넘어감
         if (e.code === "OPENAPI00003" || e.code === "OPENAPI00004") continue;
@@ -181,12 +182,25 @@
     if (error) { say(error.message, true); if (error.code === "KEY" || error.code === "OPENAPI00005") keyBox(true); }
     else {
       keyBox();
-      say(found.length ? `${clock(recent.get(word).t)} 조회, 매물 ${fmt(found.length)}건${cursors.length ? "까지 조회했어요. 더 저렴한 매물이 뒤에 있을 수 있어요." : ""}` : `"${word}" 매물이 없어요.`);
+      say(found.length ? `${clock(recent.get(word).t)} 조회, 매물 ${fmt(found.length)}건${cursors.length ? "까지 조회했어요. 더 저렴한 매물이 뒤에 있을 수 있어요." : ""}. 오늘 이 기기에서 ${fmt(A.used())}번 조회` : `"${word}" 매물이 없어요.`);
       if (reuse) $("searchMsg").insertAdjacentHTML("beforeend", ` <button type="button" class="text" data-again="1">다시 조회</button>`);
       if (market) $("searchMsg").insertAdjacentHTML("beforeend", ` <button type="button" class="text" data-back="1">목록으로 돌아가기</button>`);
     }
     busy = false;
     draw();
+    // 가장 싼 매물의 옵션을 바로 보여 줌
+    if (!more && list.length && matchMedia("(min-width: 701px)").matches) choose(0);
+  }
+  function choose(n) {
+    picked = list[n];
+    // 목록은 다시 그리지 않고 표시만 옮김
+    document.querySelectorAll("[data-row]").forEach(r => { const on = r.dataset.row === String(n); r.classList.toggle("on", on); r.querySelector("button").setAttribute("aria-pressed", on); });
+    drawDetail();
+  }
+  let place = { word: "", y: 0 }; // 매물을 보러 가기 전의 검색어와 스크롤 위치
+  function open(name) {
+    if (view === "browse") place = { word: $("word").value, y: scrollY };
+    search(name, false, false, true);
   }
 
   document.addEventListener("submit", e => {
@@ -196,22 +210,19 @@
     if (!/^[\x21-\x7e]{10,}$/.test(key)) return say("API 키 형식이 올바르지 않아요. 다시 복사해 주세요.", true);
     if (!A.store(A.KEY, key)) return say("이 브라우저에서는 키를 저장할 수 없어요.", true);
     keyBox(); say("API 키를 저장했어요.");
-    if (wanted) { const w = wanted; wanted = ""; search(w); }
+    if (wanted) { const w = wanted; wanted = ""; search(w, false, false, market && market.items.some(i => i.name === w)); }
   });
   document.addEventListener("click", e => {
     const item = e.target.closest("[data-item]");
     if (item) {
       pick = rows[item.dataset.item];
+      // 키를 저장한 기기에서는 매물과 옵션을 바로 보여 줌
+      if (A.hasKey() && pick.cat !== "인챈트 스크롤") return open(pick.name);
       document.querySelectorAll("[data-item]").forEach(r => { r.classList.toggle("on", r === item); r.querySelector("button").setAttribute("aria-pressed", r === item); });
       return drawItem();
     }
     const row = e.target.closest("[data-row]");
-    if (row) {
-      picked = list[row.dataset.row];
-      // 목록은 다시 그리지 않고 표시만 옮김
-      document.querySelectorAll("[data-row]").forEach(r => { r.classList.toggle("on", r === row); r.querySelector("button").setAttribute("aria-pressed", r === row); });
-      return drawDetail();
-    }
+    if (row) return choose(Number(row.dataset.row));
     const b = e.target.closest("button");
     if (!b) return;
     const d = b.dataset;
@@ -220,8 +231,8 @@
     if (d.key === "close") keyBox();
     if (d.key === "clear") { A.store(A.KEY, null); keyBox(); say("API 키를 삭제했어요."); }
     if (d.word) { $("word").value = d.word; more = 50; $("cat").value = ""; $("top").value = ""; if (market) { drawBrowse(); pick = rows.find(r => r.key === A.squash(d.word)) || null; drawBrowse(); } else search(d.word); }
-    if (d.live) search(d.live);
-    if (d.back) { drawBrowse(); drawFavs(); }
+    if (d.live) { if (market && market.items.some(i => i.name === d.live)) open(d.live); else search(d.live); }
+    if (d.back) { $("word").value = place.word; drawBrowse(); drawFavs(); scrollTo(0, place.y); }
     if (d.again) search(word, false, true);
     if (d.fav) favs.push(d.fav);
     if (d.unfav) favs = favs.filter(f => f !== d.unfav);
@@ -234,6 +245,8 @@
   const refilter = () => { if (!market) return; more = 50; drawBrowse(); };
   $("word").addEventListener("input", refilter);
   $("browse").addEventListener("input", refilter);
+  document.addEventListener("keydown", e => { if (e.key === "Tab" || e.key.startsWith("Arrow")) document.body.classList.add("keys"); });
+  document.addEventListener("pointerdown", () => document.body.classList.remove("keys"));
   $("filters").addEventListener("input", () => { shown = 50; draw(); });
 
   SCENE.place("pera");
