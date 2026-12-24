@@ -150,28 +150,44 @@ window.CALC = (function () {
     };
   }
 
-  // 장보기 목록: 만들기로 정한 재료는 하위 재료까지 풀어서 합침
-  function shopping(data, lines, market) {
-    const need = {};
-    lines.filter(l => l.qty > 0).forEach(l =>
-      Object.entries(l.item.mats).forEach(([m, n]) => { need[m] = (need[m] || 0) + n * l.qty; }));
-    const out = { buy: {}, craft: {}, own: {} };
-    function add(name, qty, visiting) {
-      const r = material(data, name, market, visiting);
-      const canCraft = data.recipes[name] && !visiting.includes(name);
-      const method = r.method === "craft" && !canCraft ? "buy" : r.method;
-      out[method][name] = (out[method][name] || 0) + qty;
-      if (method === "craft") {
-        const rate = market.rates[name] === undefined ? 100 : market.rates[name];
-        if (rate <= 0) return;
-        Object.entries(data.recipes[name].mats).forEach(([m, n]) =>
-          add(m, n * qty / (rate / 100), visiting.concat(name)));
-      }
+  /*
+    재료 준비: 교역품에 드는 재료와, 만들 때 드는 하위 재료를 이름별로 모음
+    have = {이름: 가진 개수}. 이미 가진 만큼은 빼고, 모자란 만큼만 하위 재료로 내려감
+    돌려주는 값: [{ name, need 필요, short 부족, method buy|craft|own, direct 교역품에 바로 드는지, uses [쓰이는 곳] }]
+  */
+  function prep(data, lines, market, have) {
+    const rows = {}, stock = { ...have };
+    function add(name, qty, seen, use, direct) {
+      const canCraft = data.recipes[name] && !seen.includes(name);
+      const r = material(data, name, market, seen);
+      // 시세를 모르면 만들 수 있는 것은 만들기로 봄
+      const auto = (market.modes[name] || "auto") === "auto";
+      let method = auto && r.cost === null && canCraft ? "craft" : r.method;
+      if (method === "craft" && !canCraft) method = "buy";
+      const row = rows[name] || (rows[name] = { name, need: 0, short: 0, method, direct: false, uses: [] });
+      if (!row.uses.includes(use)) row.uses.push(use);
+      row.direct = row.direct || direct;
+      const got = Math.min(stock[name] || 0, qty), short = qty - got;
+      stock[name] = (stock[name] || 0) - got;
+      row.need += qty; row.short += short;
+      const rate = market.rates[name] === undefined ? 100 : market.rates[name];
+      if (method === "craft" && short > 0 && rate > 0) Object.entries(data.recipes[name].mats).forEach(([m, n]) =>
+        add(m, Math.ceil(short * n / (rate / 100) - 1e-9), seen.concat(name), name, false));
     }
-    Object.entries(need).forEach(([m, n]) => add(m, n, []));
-    Object.values(out).forEach(group =>
-      Object.keys(group).forEach(k => { group[k] = Math.ceil(group[k] - 1e-9); }));
-    return { need, ...out };
+    lines.filter(l => l.qty > 0).forEach(l => Object.entries(l.item.mats).forEach(([m, n]) => add(m, n * l.qty, [], l.item.name, true)));
+    return Object.values(rows);
+  }
+
+  // 높은 티어부터 실을 수 있는 만큼 채움. list = [{ key, tier, price, max, stack, weight }]
+  function tierLoad(list, cap) {
+    let slots = cap.slots, weight = cap.weight;
+    const out = {};
+    list.slice().sort((a, b) => b.tier - a.tier || (b.price || 0) - (a.price || 0)).forEach(i => {
+      const q = Math.max(0, Math.min(i.max, slots * i.stack, Math.floor(weight / i.weight)));
+      if (!q) return;
+      out[i.key] = q; slots -= slotsFor(q, i.stack); weight -= q * i.weight;
+    });
+    return out;
   }
 
   // 이동 속도: 의상 세공과 알파카 로브는 큰 쪽만, 나머지는 더함
@@ -202,5 +218,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, summary, shopping, speed, slotsFor };
+  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, tierLoad, summary, prep, speed, slotsFor };
 })();

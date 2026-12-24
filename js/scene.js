@@ -33,6 +33,9 @@ window.SCENE = (function () {
     document.body.style.setProperty("--ground", LANDS[post].ground);
   }
 
+  // 눈: 따로 고르지 않았으면(null) 12월부터 2월까지 내림
+  const snowing = choice => choice === null || choice === undefined ? [11, 0, 1].includes(new Date().getMonth()) : choice;
+
   // 눈송이는 매번 같은 자리에서 시작하도록 순서대로 정함
   function weather(snowing) {
     document.body.classList.toggle("winter", snowing);
@@ -57,5 +60,5 @@ window.SCENE = (function () {
     }).join("");
   }
 
-  return { cargo, weather, place };
+  return { cargo, weather, place, snowing };
 })();

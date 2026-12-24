@@ -61,8 +61,12 @@ for (let t = 0; t < 60; t++) {
 }
 check("자동 채우기가 60번 모두 최선의 답", same, true);
 
-const shop = C.shopping(D, [{ item: { mats: { "건초 더미": 1 } }, qty: 3 }], mk({ modes: { "건초 더미": "craft", "최고급 가죽끈": "craft" } }));
-check("장보기는 하위 재료까지 풀기", shop.buy, { "최고급 가죽": 3, "못쓰게 된 밀 이파리": 60 });
+const bait = [{ item: { name: "가", mats: { "건초 더미": 1 } }, qty: 3 }], both = mk({ modes: { "건초 더미": "craft", "최고급 가죽끈": "craft" } });
+const pick = (rows, f) => Object.fromEntries(rows.filter(r => r.method !== "craft").map(r => [r.name, r[f]]));
+check("준비 목록은 하위 재료까지 풀기", pick(C.prep(D, bait, both, {}), "need"), { "최고급 가죽": 3, "못쓰게 된 밀 이파리": 60 });
+check("건초 더미 1개가 있으면 2개분만 준비", pick(C.prep(D, bait, both, { "건초 더미": 1 }), "short"), { "최고급 가죽": 2, "못쓰게 된 밀 이파리": 40 });
+check("시세를 몰라도 만들 수 있으면 만들기", C.prep(D, bait, mk({}), {})[0].method, "craft");
+check("높은 티어부터: 6티어 2개, 남은 칸에 5티어", C.tierLoad([{ key: "a", tier: 5, max: 9, stack: 5, weight: 30 }, { key: "b", tier: 6, max: 2, stack: 2, weight: 35 }], { slots: 2, weight: 200 }), { b: 2, a: 4 });
 
 check("이동 속도: 의상 15와 로브 20 중 큰 쪽 + 포션 10", C.speed(D, { outfit: 15, robe: true, potion: true }), 30);
 
