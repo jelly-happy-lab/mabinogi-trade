@@ -17,7 +17,7 @@
   let found = [], list = [], cursors = [], word = "", shown = 50, picked = null, busy = false;
 
   // ---------- 둘러보기 ----------
-  let market = null, ready = false, view = "browse", wanted = "", pick = null, more = 50, rows = [];
+  let market = null, gear = null, mode = "item", group = "", ready = false, view = "browse", wanted = "", pick = null, more = 50, rows = [];
   const when = t => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   const number = id => { const t = $(id).value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : null; };
   function show(v) {
@@ -25,6 +25,34 @@
     $("browse").hidden = v !== "browse" || !market;
     if (v === "browse") $("filters").hidden = true;
   }
+  // 분류 칸: 고른 묶음에 든 분류만
+  function drawCats() {
+    const list = mode === "option" ? gear.rows : market.items, n = new Map(), now = $("cat").value;
+    const groups = new Map();
+    list.forEach(i => { const g = A.groupOf(i.cat); groups.set(g, (groups.get(g) || 0) + 1); if (!group || g === group) n.set(i.cat, (n.get(i.cat) || 0) + 1); });
+    if (group && !groups.has(group)) { group = ""; return drawCats(); }
+    $("groups").innerHTML = ["", ...Object.keys(A.GROUPS), "기타"].filter(g => !g || groups.has(g)).map(g => `<button type="button" data-group="${g}" aria-pressed="${g === group}">${g || "전체"}</button>`).join("");
+    $("cat").innerHTML = `<option value="">${group || "전체"}</option>` + [...n.keys()].sort((a, b) => a.localeCompare(b, "ko")).map(k => `<option value="${esc(k)}"${k === now ? " selected" : ""}>${esc(k)}</option>`).join("");
+    document.querySelectorAll("[data-for]").forEach(e => { e.hidden = e.dataset.for !== mode; });
+    document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+    $("modes").hidden = !gear;
+  }
+  const inCat = i => { const c = $("cat").value; return c ? i.cat === c : !group || A.groupOf(i.cat) === group; };
+  const by = () => ({ many: (a, b) => b.n - a.n, low: (a, b) => a.min - b.min, high: (a, b) => b.min - a.min, name: (a, b) => a.name.localeCompare(b.name, "ko") }[$("order").value]);
+
+  // 장비 옵션: 장비마다 그 옵션이 붙은 매물의 최저가
+  function drawOptions() {
+    const q = A.squash($("word").value), o = A.squash($("opt").value), min = number("level"), top = number("top");
+    $("hot").innerHTML = o ? "" : gear.hot.map(h => `<button type="button" data-opt="${esc(h)}">${esc(h)}</button>`).join("");
+    rows = !o && !q ? [] : gear.rows.filter(i => inCat(i) && (!q || i.key.includes(q)) && (!o || i.okey.includes(o)) && (min === null || i.level >= min) && (top === null || i.min <= top)).sort((a, b) => (b.okey === o) - (a.okey === o) || by()(a, b));
+    if (pick && !rows.includes(pick)) pick = null;
+    say(!o && !q ? "세공이나 인챈트 이름을 입력하거나 아래에서 골라 주세요." : `${when(gear.updated)} 기준, ${fmt(rows.length)}건${gear.missing.length ? `. 아직 모으지 못한 분류: ${gear.missing.join(", ")}` : ""}`);
+    $("found").innerHTML = rows.length ? `<table class="market"><thead><tr><th>장비</th><th class="optcol">옵션</th><th class="num">최저가</th><th class="num cnt">매물</th></tr></thead><tbody>
+      ${rows.slice(0, more).map((i, n) => `<tr data-item="${n}"${i === pick ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === pick}">${esc(i.name)}</button></td><td class="optcol">${esc(i.opt)}${i.level ? ` <b>${i.level}</b>` : ""}</td><td class="num"><b>${fmt(i.min)}</b></td><td class="num cnt">${fmt(i.n)}</td></tr>`).join("")}</tbody></table>${rows.length > more ? `<div class="buttons more"><button type="button" data-more="rows">더 보기 (${fmt(rows.length - more)}건)</button></div>` : ""}`
+      : o || q ? "<p>조건에 맞는 장비가 없어요.</p>" : "";
+    drawItem();
+  }
+
   function drawBrowse() {
     show("browse");
     if (!market) {
@@ -32,10 +60,12 @@
       $("found").innerHTML = $("detail").innerHTML = ""; $("detail").classList.remove("open");
       return;
     }
-    const q = A.squash($("word").value), cat = $("cat").value, top = number("top");
-    const by = { many: (a, b) => b.n - a.n, low: (a, b) => a.min - b.min, high: (a, b) => b.min - a.min, name: (a, b) => a.name.localeCompare(b.name, "ko") }[$("order").value];
+    drawCats();
+    if (mode === "option") return drawOptions();
+    $("hot").innerHTML = "";
+    const q = A.squash($("word").value), top = number("top");
     // 이름이 똑같은 아이템을 맨 앞에
-    rows = market.items.filter(i => (!q || i.key.includes(q)) && (!cat || i.cat === cat) && (top === null || i.min <= top)).sort((a, b) => (b.key === q) - (a.key === q) || by(a, b));
+    rows = market.items.filter(i => (!q || i.key.includes(q)) && inCat(i) && (top === null || i.min <= top)).sort((a, b) => (b.key === q) - (a.key === q) || by()(a, b));
     if (pick && !rows.includes(pick)) pick = null;
     say(`${when(market.updated)} 기준, 아이템 ${fmt(rows.length)}종`);
     $("found").innerHTML = rows.length ? `<table class="market"><thead><tr><th>아이템</th><th class="kind">분류</th><th class="num">최저가</th><th class="num cnt">매물</th><th class="num cnt sum">총 수량</th></tr></thead><tbody>
@@ -49,18 +79,27 @@
     if (!i) { box.innerHTML = rows.length ? `<p class="hint">아이템을 선택하면 매물을 조회할 수 있어요.</p>` : ""; return; }
     const fav = favs.includes(i.name), scroll = i.cat === "인챈트 스크롤"; // 넥슨 검색은 인챈트 이름으로 찾지 못함
     box.innerHTML = `<div class="head"><h2>${esc(i.name)}</h2><button type="button" class="text" data-close="1" aria-label="상세 닫기">${cross}</button></div>
-      <p class="price">${fmt(i.min)}골드</p><p class="hint">${esc(i.cat)}, 매물 ${fmt(i.n)}건, 총 ${fmt(i.count)}개<br>${when(i.t)} 기준</p>
+      <p class="price">${fmt(i.min)}골드</p>${i.opt ? `<p>${esc(i.kind)} ${esc(i.opt)}${i.level ? " " + i.level : ""}</p>` : ""}<p class="hint">${esc(i.cat)}, 매물 ${fmt(i.n)}건${i.opt ? "" : `, 총 ${fmt(i.count)}개`}<br>${when(i.t)} 기준</p>
       <div class="buttons more">${scroll ? "" : `<button type="button" class="main" data-live="${esc(i.name)}">지금 매물 조회</button>`}<button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div>
       ${scroll ? "" : `<p class="hint">매물 조회에서는 옵션과 색상까지 볼 수 있어요.${A.hasKey() ? "" : " 넥슨 API 키가 필요해요."}</p>`}`;
+  }
+  async function loadGear() {
+    const e = await A.equip();
+    if (!e || !e.rows.length) return;
+    const ts = e.cats.map(c => c.t), sum = new Map();
+    gear = { updated: Math.max(...ts), missing: e.cats.filter(c => !c.t).map(c => c.name), rows: e.rows.map(([n, c, o, level, min, count]) => {
+      const [kind, ...rest] = e.opts[o].split(":"), opt = rest.join(":");
+      if (kind === "세공") sum.set(opt, (sum.get(opt) || 0) + count);
+      return { name: e.names[n], key: A.squash(e.names[n]), cat: e.cats[c].name, t: e.cats[c].t, kind, opt, okey: A.squash(opt), level, min, n: count };
+    }) };
+    gear.hot = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+    if (view === "browse" && market) drawCats();
   }
   async function loadMarket() {
     const m = await A.market();
     ready = true;
     if (m) {
       market = { updated: Math.max(...m.cats.map(c => c.t)), items: m.items.map(([name, c, min, n, count]) => ({ name, key: A.squash(name), cat: m.cats[c].name, t: m.cats[c].t, min, n, count })) };
-      const n = new Map();
-      market.items.forEach(i => n.set(i.cat, (n.get(i.cat) || 0) + 1));
-      $("cat").innerHTML = `<option value="">전체 (${fmt(market.items.length)})</option>` + [...n].sort((a, b) => a[0].localeCompare(b[0], "ko")).map(([k, c]) => `<option value="${esc(k)}">${esc(k)} (${fmt(c)})</option>`).join("");
     }
     drawFavs();
     if (view === "browse") drawBrowse();
@@ -198,9 +237,11 @@
     drawDetail();
   }
   let place = { word: "", y: 0 }; // 매물을 보러 가기 전의 검색어와 스크롤 위치
-  function open(name) {
+  async function open(name, option) {
     if (view === "browse") place = { word: $("word").value, y: scrollY };
-    search(name, false, false, true);
+    await search(name, false, false, true);
+    // 장비 옵션에서 왔으면 그 옵션이 붙은 매물만
+    if (option && found.length) { $("option").value = option; draw(); if (list.length) choose(0); }
   }
 
   document.addEventListener("submit", e => {
@@ -217,7 +258,7 @@
     if (item) {
       pick = rows[item.dataset.item];
       // 키를 저장한 기기에서는 매물과 옵션을 바로 보여 줌
-      if (A.hasKey() && pick.cat !== "인챈트 스크롤") return open(pick.name);
+      if (A.hasKey() && pick.cat !== "인챈트 스크롤") return open(pick.name, pick.opt && `${pick.opt.replace(/[()]/g, " ")} ${pick.level || ""}`);
       document.querySelectorAll("[data-item]").forEach(r => { r.classList.toggle("on", r === item); r.querySelector("button").setAttribute("aria-pressed", r === item); });
       return drawItem();
     }
@@ -230,8 +271,11 @@
     if (d.key === "open") { keyBox(true); $("keyBox").scrollIntoView({ block: "center" }); $("keyInput").focus({ preventScroll: true }); }
     if (d.key === "close") keyBox();
     if (d.key === "clear") { A.store(A.KEY, null); keyBox(); say("API 키를 삭제했어요."); }
-    if (d.word) { $("word").value = d.word; more = 50; $("cat").value = ""; $("top").value = ""; if (market) { drawBrowse(); pick = rows.find(r => r.key === A.squash(d.word)) || null; drawBrowse(); } else search(d.word); }
-    if (d.live) { if (market && market.items.some(i => i.name === d.live)) open(d.live); else search(d.live); }
+    if (d.word) { mode = "item"; group = ""; $("word").value = d.word; more = 50; $("cat").value = ""; $("top").value = ""; if (market) { drawBrowse(); pick = rows.find(r => r.key === A.squash(d.word)) || null; drawBrowse(); } else search(d.word); }
+    if (d.live) { if (market && market.items.some(i => i.name === d.live)) open(d.live, pick && pick.name === d.live && pick.opt ? `${pick.opt.replace(/[()]/g, " ")} ${pick.level || ""}` : ""); else search(d.live); }
+    if (d.mode) { mode = d.mode; more = 50; pick = null; $("order").value = mode === "option" ? "low" : "many"; drawBrowse(); }
+    if ("group" in d) { group = d.group; more = 50; $("cat").value = ""; drawBrowse(); }
+    if (d.opt) { $("opt").value = d.opt; more = 50; drawBrowse(); }
     if (d.back) { $("word").value = place.word; drawBrowse(); drawFavs(); scrollTo(0, place.y); }
     if (d.again) search(word, false, true);
     if (d.fav) favs.push(d.fav);
@@ -254,5 +298,5 @@
   let snow = null;
   try { snow = JSON.parse(A.load("mabi-trade-v1")).top.snow; } catch (e) { snow = null; }
   SCENE.weather(SCENE.snowing(snow));
-  drawFavs(); drawBrowse(); loadMarket();
+  drawFavs(); drawBrowse(); loadMarket().then(loadGear);
 })();

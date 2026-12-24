@@ -32,6 +32,7 @@ jobs:
           git fetch --depth=1 origin prices || exit 0
           git show FETCH_HEAD:prices.json > "$RUNNER_TEMP/prices.json" || true
           git show FETCH_HEAD:market.json > "$RUNNER_TEMP/market.json" || true
+          git show FETCH_HEAD:equip.json > "$RUNNER_TEMP/equip.json" || true
       - name: 시세 받기
         env:
           NEXON_API_KEY: ${{ secrets.NEXON_API_KEY }}
@@ -43,7 +44,7 @@ jobs:
           [ -s "$RUNNER_TEMP/prices.json" ] || exit 0
           git checkout -q --orphan prices-new
           git read-tree --empty
-          for f in prices.json market.json; do
+          for f in prices.json market.json equip.json; do
             if [ -s "$RUNNER_TEMP/$f" ]; then cp "$RUNNER_TEMP/$f" "$f"; git add -f "$f"; fi
           done
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "경매장 시세"

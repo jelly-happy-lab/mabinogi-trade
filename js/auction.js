@@ -73,6 +73,19 @@ window.AUCTION = (function () {
   const shared = async () => ((await saved("prices.json")) || {}).items || {}; // 재료 시세
   const market = () => saved("market.json"); // 경매장 전체: 아이템별 최저가와 매물 수
 
+  const equip = () => saved("equip.json"); // 장비별 세공과 인챈트의 최저가
+
+  // 분류를 큰 묶음으로. 여기에 없는 분류는 "기타"
+  const GROUPS = {
+    "무기": "검, 도끼, 둔기, 랜스, 활, 석궁, 아틀라틀, 듀얼건, 수리검, 너클, 스태프, 원드, 실린더, 체인 블레이드, 핸들, 오브, 마도서, 한손 장비, 양손 장비, 원거리 소모품, 악기, 마리오네트",
+    "방어구": "경갑옷, 중갑옷, 천옷, 로브, 장갑, 신발, 모자/가발, 방패",
+    "장신구": "액세서리, 얼굴 장식, 날개, 꼬리, 기타 장비",
+    "강화": "인챈트 스크롤, 마족 스크롤, 기타 스크롤, 에코스톤, 개조석, 보석, 마법가루, 토템, 팔리아스 유물, 에이도스, 알반 훈련석",
+    "재료": "허브, 제련/블랙스미스, 천옷/방직, 힐웬 공학, 매직 크래프트, 기타 재료, 도면, 옷본, 스케치, 불타래",
+    "소모품": "포션, 음식, 염색 앰플, 기타 소모품, 퍼퓸, 던전 통행증, 뷰티 쿠폰, 변신 메달, 분양 메달"
+  };
+  const groupOf = cat => Object.keys(GROUPS).find(g => GROUPS[g].split(", ").includes(cat)) || "기타";
+
   // 옵션 한 줄을 읽기 쉬운 글자로
   const optionValue = o => [[o.option_value, o.option_value2].filter(v => v !== null && v !== undefined && v !== "").join(" ~ "), o.option_desc].filter(Boolean).join(" ");
   const optionText = o => [o.option_type, o.option_sub_type, optionValue(o)].filter(Boolean).join(" ");
@@ -104,9 +117,9 @@ window.AUCTION = (function () {
     const words = f.option.toLowerCase().split(/\s+/).filter(Boolean);
     const sort = { price: i => i.auction_price_per_unit, total: i => i.auction_price_per_unit * i.item_count, end: i => +new Date(i.date_auction_expire) }[f.sort];
     return list.filter(i => (!f.name || i.item_name === f.name) && (!f.kind || i.auction_item_category === f.kind) && (f.max === null || i.auction_price_per_unit <= f.max)
-      && (!words.length || (i.item_option || []).some(o => { const t = optionText(o).toLowerCase(); return words.every(w => t.includes(w)); })))
+      && (!words.length || (i.item_option || []).some(o => { const t = squash(optionText(o)); return words.every(w => t.includes(w)); })))
       .sort((a, b) => sort(a) - sort(b));
   }
 
-  return { call, used, exact, shared, market, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
+  return { call, used, exact, shared, market, equip, GROUPS, groupOf, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
 })();

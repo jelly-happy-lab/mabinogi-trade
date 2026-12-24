@@ -63,7 +63,8 @@
   const leftOf = i => S.left[i.key] === undefined ? i.limit : S.left[i.key];
   const qtyOf = i => S.qty[i.key] || 0;
   const typed = i => { const v = S.sell[S.top.dest + "|" + i.key]; return v === undefined ? null : v; }; // 직접 넣은 판매 시세
-  const priceOf = i => typed(i) !== null ? typed(i) : i.ducat || null; // 없으면 참고값
+  const refOf = i => (D.townPrices[S.top.dest] || {})[i.name] || i.ducat || null; // 함께 쓰는 시세, 없으면 참고값
+  const priceOf = i => typed(i) !== null ? typed(i) : refOf(i);
   const guaranteeCost = id => { const own = S.guaranteePrice[id], g = D.guarantees.find(x => x.id === id); return id === "none" ? 0 : own !== undefined && own !== null ? own : S.prices[g.item] === undefined ? null : S.prices[g.item]; };
   const market = () => ({ prices: S.prices, modes: S.modes, rates: S.rates });
   const bonuses = () => ({ ...S.bonus, harmony: S.bonus.harmony || 0, william: S.load.partner === "william" && partnerOk() ? S.bonus.william || 0 : 0, other: S.bonus.other || 0 });
@@ -152,6 +153,7 @@
     const list = items();
     $("goods").innerHTML = `<div class="head"><h2>교역품</h2><div class="buttons">
         <button type="button" data-act="tier">상위 티어부터 채우기</button>
+        <button type="button" data-act="copy">입력한 시세 복사</button>
         <button type="button" data-act="clear">비우기</button>
         <button type="button" data-act="week">횟수 초기화</button></div></div>
       <div id="messages" aria-live="polite"></div>
@@ -159,7 +161,7 @@
         ${chosen().map(id => { const g = list.filter(i => i.post === id).sort((a, b) => b.tier - a.tier); return `<tbody><tr class="group"><th colspan="6"><div><b>${g[0].postName}</b><span data-fit="${id}"></span><span class="acts"><button type="button" class="text" data-topost="${id}">필요한 재료</button><button type="button" class="text" data-done="${id}">교환 완료</button></span></div></th></tr>
         ${g.map(i => `<tr><td class="name"><span class="tier t${i.tier}">T${i.tier}</span>${i.name}<small>${Object.entries(i.mats).map(([m, n]) => `${m} ${n}`).join(", ")}</small><small>무게 ${i.weight}, 한 칸 ${i.stack}개</small><small data-best="${i.key}"></small></td>
           <td class="num" data-l="남은 횟수"><input inputmode="numeric" data-g="left" data-k="${i.key}" data-t="num" data-max="${i.limit}" data-int="1" aria-label="${i.name} 남은 교환 횟수" value="${leftOf(i)}"></td>
-          <td class="num" data-l="시세"><input inputmode="decimal" data-sell="${i.key}" aria-label="${i.name} 판매 시세" placeholder="${i.ducat ? fmt(i.ducat) : "두카트"}" value="${typed(i) === null ? "" : typed(i).toLocaleString("ko-KR")}"></td>
+          <td class="num" data-l="시세"><input inputmode="decimal" data-sell="${i.key}" aria-label="${i.name} 판매 시세" placeholder="${refOf(i) ? fmt(refOf(i)) : "두카트"}" value="${typed(i) === null ? "" : typed(i).toLocaleString("ko-KR")}"></td>
           <td class="num" data-l="개당 재료비"><span data-cost="${i.key}"></span></td><td class="num" data-l="개당 손익"><span data-gain="${i.key}"></span><small data-ducat="${i.key}"></small></td>
           <td class="num" data-l="적재 수량"><input inputmode="numeric" data-g="qty" data-k="${i.key}" data-t="num" data-int="1" data-max="${i.limit}" aria-label="${i.name} 실을 개수" value="${qtyOf(i) || ""}"></td></tr>`).join("")}</tbody>`; }).join("")}
       </table>
@@ -261,7 +263,7 @@
     else if (R.noCost.length) msgs.push(`재료 시세가 필요한 교역품 ${R.noCost.length}종 <button type="button" class="text" data-act="market">경매장 시세 적용</button>`);
     const auto = loads.filter(l => !S.hand[l.id] && fillNote[l.id]), left = auto.flatMap(l => fillNote[l.id].out), dark = auto.filter(l => !fillNote[l.id].tier).flatMap(l => fillNote[l.id].unknown);
     if (auto.length) msgs.push(auto.every(l => fillNote[l.id].tier) ? "재료 시세를 몰라서 상위 티어부터 채웠어요." : `1두카트를 ${fmt(S.top.rate === null ? D.assumedRate : S.top.rate)}골드로 보고 최대 이익으로 채웠어요.${left.length ? ` 재료비가 더 커서 뺀 교역품: ${names3(left)}.` : ""}${dark.length ? ` 시세를 몰라서 뺀 교역품: ${names3(dark)}.` : ""}`);
-    if (L.some(l => l.qty > 0 && typed(l.item) === null && l.item.ducat)) msgs.push(`판매 시세의 흐린 숫자는 참고값이에요. ${S.top.dest} 시세를 입력하면 더 정확해요.`);
+    if (L.some(l => l.qty > 0 && typed(l.item) === null && !(D.townPrices[S.top.dest] || {})[l.item.name])) msgs.push(`판매 시세의 흐린 숫자는 참고값이에요. ${S.top.dest} 시세를 입력하면 더 정확해요.`);
     if (R.noPrice.length) msgs.push(`판매 시세를 입력하면 예상 두카트와 골드가 표시돼요. 게임의 마을별 시세 창에서 확인할 수 있어요.`);
     if (R.guaranteeGold === null) msgs.push("보증서 가격을 입력하면 차익이 계산돼요.");
     if (R.count && gid === "imp3") msgs.push("특별한 보증서의 즉시 획득 두카트는 포함하지 않았어요.");
@@ -403,6 +405,16 @@
   }
 
   // ---------- 버튼 ----------
+  // 직접 넣은 판매 시세를 글로 복사. 모두가 함께 쓰는 시세(data.js 의 townPrices)를 만들 때 씀
+  async function copySell(b) {
+    const name = Object.fromEntries(D.posts.flatMap(p => C.itemsOf(D, p.id)).map(i => [i.key, i.name]));
+    const rows = Object.entries(S.sell).map(([k, v]) => { const [town, key] = k.split("|"); return name[key] && `${town}, ${name[key]}, ${v}`; }).filter(Boolean);
+    let done = rows.length > 0;
+    if (done) try { await navigator.clipboard.writeText(`판매 시세 (${new Date().toLocaleDateString("ko-KR")})\n` + rows.join("\n")); } catch (e) { done = false; }
+    b.textContent = !rows.length ? "입력한 시세가 없어요" : done ? `${rows.length}개 복사했어요` : "복사하지 못했어요";
+    setTimeout(() => { if (b.isConnected) b.textContent = "입력한 시세 복사"; }, 2500);
+  }
+
   function pick(ids) {
     S.posts = ids; marketText = "";
     document.querySelectorAll("[data-post]").forEach(b => b.setAttribute("aria-pressed", ids.includes(b.dataset.post)));
@@ -522,6 +534,7 @@
       if (to) { to.focus({ preventScroll: true }); to.scrollIntoView({ block: "center" }); }
     }
     if (d.act === "snow") { S.top.snow = !snowing(); weather(); save(); }
+    if (d.act === "copy") copySell(b);
     if (b.dataset.act === "tier") fillTier();
     if (b.dataset.act === "fill") fill();
     if (b.dataset.scope) { S.prep.scope = b.dataset.scope; refresh(); }

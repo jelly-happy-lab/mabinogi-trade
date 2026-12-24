@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
-<script src="js/data.js?v=15"></script><script src="js/calc.js?v=15"></script><script src="js/auction.js?v=15"></script><script src="tools/collect-core.js?v=15"></script>
+<script src="js/data.js?v=16"></script><script src="js/calc.js?v=16"></script><script src="js/auction.js?v=16"></script><script src="tools/collect-core.js?v=16"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -123,6 +123,16 @@ check("매물이 없으면 모름", C.buyPrice([], 3), null);
   check("전체를 받으면 재료 시세도 계산: 은판 100 하나와 300 열다섯의 평균", [sc.prices.items["은판"].p, sc.prices.items["은괴"].p, sc.market.pages], [288, null, COLLECT.CATS.length + 1]);
   const cut = await COLLECT.scan({ D, C, old: {}, market: sc.market, now: now + H, list: async (q, n) => { if (q.auction_item_category === "검" && n) throw Object.assign(new Error(), { code: "NETWORK" }); return byCat(q, n); } });
   check("중간에 끊기면 그 분류부터는 지난 자료를 씀", [cut.market.items.find(r => r[0] === "롱 소드")[2], cut.market.cats.find(c => c.name === "검").t === now, cut.market.cats.find(c => c.name === "개조석").t === now + H, cut.market.items.length === sc.market.items.length], [700, true, true, true]);
+  // 장비 옵션
+  const opt = (t, s1, v) => ({ option_type: t, option_sub_type: s1, option_value: v });
+  const sword = (price, ...o) => ({ ...mk1("롱 소드", price, 1), item_option: o });
+  const arms = async q => ({ items: q.auction_item_category === "검" ? [sword(900, opt("세공 옵션", "1", "최대 공격력 15 레벨"), opt("인챈트", "접두", "날카로운 (랭크 E)")), sword(700, opt("세공 옵션", "2", "최대 공격력(15레벨:30 증가)")), sword(100, opt("세공 옵션", "1", "크리티컬 3 레벨"))] : [], next: null });
+  const eq = await COLLECT.scan({ D, C, old: one, market: sc.market, equip: null, now, list: arms, only: ["검"] });
+  const lines = e => e.rows.map(r => [e.names[r[0]], e.opts[r[2]], r[3], r[4], r[5]]);
+  check("장비 옵션: 두 가지 글자 형식을 하나로 묶어 최저가와 매물 수", lines(eq.equip), [["롱 소드", "세공:최대 공격력", 15, 700, 2], ["롱 소드", "접두:날카로운 (랭크 E)", 0, 900, 1], ["롱 소드", "세공:크리티컬", 3, 100, 1]]);
+  check("일부 분류만 받으면 나머지 목록과 재료 시세는 그대로", [eq.prices.calls.slice(-1)[0].n, eq.prices.items["은판"].p, eq.market.items.some(r => r[0] === "은판"), eq.market.pages], [1, 100, true, sc.market.pages]);
+  const eq2 = await COLLECT.scan({ D, C, old: {}, market: eq.market, equip: eq.equip, now: now + H, list: async () => { throw Object.assign(new Error(), { code: "NETWORK" }); } });
+  check("장비 옵션도 끊기면 지난 자료를 씀", lines(eq2.equip), lines(eq.equip));
   check("횟수가 모자라면 전체를 받지 않음", [COLLECT.canScan({ calls: [{ t: now, n: 700 }] }, { pages: 320 }, now), COLLECT.canScan({ calls: [] }, { pages: 320 }, now)], [false, true]);
   // 하루 네 번 (재료, 전체, 전체, 재료)을 사흘 돌려 봄. 전체는 325번 드는 것으로 봄
   let st = {}, most = 0, scans = 0;
