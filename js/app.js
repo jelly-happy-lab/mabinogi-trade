@@ -427,8 +427,29 @@
     if ($("marketMsg")) $("marketMsg").textContent = t;
     if ($("goodsMsg")) $("goodsMsg").textContent = t;
   }
+  // 모아 둔 시세 넣기. 직접 넣은 시세와 더 최근에 받은 시세는 그대로 둠. 넣은 재료 수를 돌려줌
+  async function applyShared() {
+    const items = await AUCTION.shared();
+    let n = 0;
+    Object.entries(items).forEach(([name, r]) => {
+      if (r.p === null || Date.now() - r.t > 30 * 864e5 || (S.prices[name] !== undefined && !(S.auto[name] < r.t))) return;
+      S.prices[name] = r.p; S.auto[name] = r.t; n++;
+    });
+    if (n) { showPrices(); refresh(); }
+    return { n, any: Object.keys(items).length > 0 };
+  }
+  // 입력 중인 칸은 건드리지 않고 값만 바꿈
+  function showPrices() {
+    document.querySelectorAll('#mats [data-g="prices"]').forEach(e => { const v = S.prices[e.dataset.k]; if (e !== document.activeElement) e.value = v === undefined ? "" : v.toLocaleString("ko-KR"); });
+  }
+
   async function loadPrices(auto) {
     if (loading) { again = true; return; }
+    if (!AUCTION.hasKey()) {
+      const r = await applyShared();
+      say(r.n ? "재료 시세를 새로 적용했어요." : r.any ? "이미 최신 시세예요. 재료 시세는 3~6시간마다 바뀌어요." : "모아 둔 시세가 아직 없어요. 경매장 페이지에서 API 키를 저장하면 바로 조회할 수 있어요.");
+      return refresh();
+    }
     const { main, sub } = materialNames(), all = main.concat(sub), none = [], few = [], keep = auto ? 6 * 36e5 : 6e5;
     const mine = all.filter(n => S.prices[n] !== undefined && !S.auto[n]);
     const todo = all.filter(n => !mine.includes(n) && !(Date.now() - S.auto[n] < keep) && !(auto && Date.now() - empty[n] < keep));
@@ -452,8 +473,7 @@
       }
     }
     loading = false;
-    // 입력 중인 칸은 건드리지 않고 값만 바꿈
-    document.querySelectorAll('#mats [data-g="prices"]').forEach(e => { const v = S.prices[e.dataset.k]; if (e !== document.activeElement) e.value = v === undefined ? "" : v.toLocaleString("ko-KR"); });
+    showPrices();
     say([stop, done ? `재료 시세 ${done}종 적용 완료.` : !todo.length ? "이미 최신 시세예요." : "",
       mine.length && todo.length ? `직접 입력한 ${mine.length}종은 유지했어요.` : "",
       few.length ? "매물 부족: " + few.join(", ") + "." : "", none.length ? "매물 없음: " + none.join(", ") + "." : ""].filter(Boolean).join(" "));
@@ -564,5 +584,5 @@
     buildSettings(); buildGoods(); buildMats(); quiet = true; refresh(); quiet = false; weather();
   });
 
-  newWeek(); buildSettings(); buildGoods(); buildMats(); refresh(); weather(); showTab();
+  newWeek(); buildSettings(); buildGoods(); buildMats(); refresh(); weather(); showTab(); applyShared();
 })();

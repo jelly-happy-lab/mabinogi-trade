@@ -52,6 +52,15 @@ window.AUCTION = (function () {
     return all;
   }
 
+  // 깃허브가 3~6시간마다 모아 둔 재료 시세. 키가 없어도 받을 수 있음 (tools/collect.mjs)
+  const SHARED = "https://raw.githubusercontent.com/jelly-happy-lab/mabinogi-trade/prices/prices.json";
+  async function shared() {
+    try {
+      const r = await fetch(SHARED, { cache: "no-cache" });
+      return r.ok ? (await r.json()).items || {} : {};
+    } catch (e) { return {}; }
+  }
+
   // 옵션 한 줄을 읽기 쉬운 글자로
   const optionValue = o => [[o.option_value, o.option_value2].filter(v => v !== null && v !== undefined && v !== "").join(" ~ "), o.option_desc].filter(Boolean).join(" ");
   const optionText = o => [o.option_type, o.option_sub_type, optionValue(o)].filter(Boolean).join(" ");
@@ -87,5 +96,5 @@ window.AUCTION = (function () {
       .sort((a, b) => sort(a) - sort(b));
   }
 
-  return { call, exact, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
+  return { call, exact, shared, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
 })();

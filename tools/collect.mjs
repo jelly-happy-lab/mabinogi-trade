@@ -1,0 +1,35 @@
+// 깃허브가 정해진 시각에 실행합니다. 키는 깃허브 Secrets 의 NEXON_API_KEY 에서만 읽고 화면이나 파일에 남기지 않습니다.
+import fs from "node:fs";
+import vm from "node:vm";
+
+const key = (process.env.NEXON_API_KEY || "").trim(), file = process.argv[2];
+if (!key) { console.log("NEXON_API_KEY 가 없어서 시세를 받지 않았습니다."); process.exit(0); }
+
+globalThis.window = globalThis;
+for (const f of ["../js/data.js", "../js/calc.js", "./collect-core.js"]) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), "utf8"));
+
+let old = {};
+try { old = JSON.parse(fs.readFileSync(file, "utf8")); } catch { console.log("지난 시세가 없어서 처음부터 받습니다."); }
+
+let last = 0;
+async function list(name, cursor) {
+  // 1초에 5번을 넘지 않게 간격을 둠
+  const gap = last + 260 - Date.now();
+  if (gap > 0) await new Promise(r => setTimeout(r, gap));
+  last = Date.now();
+  const q = new URLSearchParams(cursor ? { item_name: name, cursor } : { item_name: name });
+  let res, body;
+  try {
+    res = await fetch("https://open.api.nexon.com/mabinogi/v1/auction/list?" + q, { headers: { "x-nxopen-api-key": key }, signal: AbortSignal.timeout(15000) });
+    body = await res.json();
+  } catch { throw Object.assign(new Error("연결 실패"), { code: "NETWORK" }); }
+  if (!res.ok) throw Object.assign(new Error("조회 실패"), { code: body?.error?.name || "HTTP" + res.status });
+  return { items: body.auction_item || [], next: body.next_cursor || null };
+}
+
+const out = await COLLECT.run({ D: DATA, C: CALC, old, now: Date.now(), list });
+const { stop, ...save } = out, all = Object.values(save.items);
+fs.writeFileSync(file, JSON.stringify(save));
+console.log(`시세 ${all.filter(r => r.p !== null).length}종, 매물 없음 ${all.filter(r => r.p === null).length}종, 최근 24시간 조회 ${save.calls.reduce((s, c) => s + c.n, 0)}번${stop ? ", 멈춘 이유 " + stop : ""}`);
+// 키가 틀렸을 때는 실패로 표시해서 알 수 있게 함
+if (["OPENAPI00002", "OPENAPI00005"].includes(stop)) process.exit(1);

@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
-<script src="js/data.js"></script><script src="js/calc.js"></script><script src="js/auction.js"></script>
+<script src="js/data.js"></script><script src="js/calc.js"></script><script src="js/auction.js"></script><script src="tools/collect-core.js"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -93,5 +93,24 @@ check("싼 것부터 3개: 100 하나와 200 둘 = 평균 167", C.buyPrice([{ pr
 check("매물이 모자라면 알려 줌", C.buyPrice([{ price: 100, count: 1 }], 3), { price: 100, enough: false });
 check("매물이 없으면 모름", C.buyPrice([], 3), null);
 
+// 시세 모으기: 가짜 매물로 확인
+(async () => {
+  const now = Date.parse("2026-12-25T12:00:00+09:00"), H = 36e5, asked = [];
+  const list = async (name, next) => { asked.push(name); return name === "은괴" ? { items: [], next: null } : { items: [{ item_name: name, auction_price_per_unit: 100, item_count: 1e6 }, { item_name: name + " 상자", auction_price_per_unit: 1, item_count: 1e6 }], next: null }; };
+  const go = (old, at, f) => COLLECT.run({ D, C, old, now: at, list: f || list });
+  const one = await go({}, now), total1 = asked.length;
+  check("처음에는 모든 재료를 한 번씩 조회", [total1, one.calls[0].n], [Object.keys(COLLECT.names(D, C).need).length, total1]);
+  check("이름이 다른 매물은 빼고, 매물이 없으면 모름", [one.items["은판"].p, one.items["은괴"].p], [100, null]);
+  asked.length = 0; const two = await go(one, now + 3 * H);
+  check("3시간 뒤에는 교환 재료만 다시 조회", [asked.includes("은판"), asked.includes("거미줄"), asked.includes("은괴"), asked.includes("나무장작")], [true, false, false, false]);
+  const lim = await go({ calls: [{ t: now - H, n: 895 }] }, now);
+  check("하루 900번에서 멈춤", [lim.calls.reduce((s, c) => s + c.n, 0), lim.stop], [900, "LIMIT"]);
+  const err = await go(one, now + 7 * H, async () => { throw Object.assign(new Error(), { code: "OPENAPI00007" }); });
+  check("오류가 나면 지난 시세를 지킴", [err.items["은판"].p, err.stop], [100, "OPENAPI00007"]);
+  let sum = 0, st = {};
+  for (let h = 0; h < 24; h++) { st = await go(st, now + h * H); sum = st.calls.reduce((s, c) => s + c.n, 0); }
+  check("매시간 실행해도 하루 조회가 900번 이하", sum <= 900, true);
+  window.dayCalls = sum;
 total.textContent = bad ? "실패 " + bad + "개, 통과 " + ok + "개" : "모두 통과 (" + ok + "개)";
+})();
 </script></body></html>
