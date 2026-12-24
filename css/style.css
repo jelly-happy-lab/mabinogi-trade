@@ -204,5 +204,5 @@ a { color: inherit; }
   .market-area { display: block; } .market .cnt, .market .sum { display: none; } .market .num { width: 96px; } .market .end { width: 88px; }
   #detail { position: static; } #detail.open { position: fixed; z-index: 4; inset: auto 0 0; max-height: 58vh; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px #43285f33; }
   .fields { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
-  #numbers { gap: 0 14px; font-size: 13px; }
+  #numbers { gap: 0 14px; font-size: 13px; } #numbers .fit { display: none; } /* 칸과 무게는 교역소 제목 줄에 나옴 */
 }

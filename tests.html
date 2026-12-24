@@ -29,7 +29,8 @@ m.rates["은판"] = 50;
 check("성공률 50%면 재료비 2배라 사기", [C.material(D, "은판", m).method, C.material(D, "은판", m).craft], ["buy", 3400]);
 m.modes["은판"] = "own";
 check("직접 획득한 재료는 골드를 쓰지 않음", C.material(D, "은판", m).cost, 0);
-check("와이번 볼트: 나무장작, 발톱, 포이즌 포션 1개씩", C.material(D, "발리스타용 독 묻은 와이번 볼트", mk({ prices: { "나무장작": 10, "와이번의 발톱": 200, "포이즌 포션": 300 } })).craft, 510);
+check("와이번 볼트: 한 번에 3개라서 재료비는 3분의 1", C.material(D, "발리스타용 독 묻은 와이번 볼트", mk({ prices: { "나무장작": 10, "와이번의 발톱": 200, "포이즌 포션": 300 } })).craft, 170);
+check("와이번 볼트 10개는 4번 제작", C.prep(D, [{ item: { name: "가", mats: { "발리스타용 독 묻은 와이번 볼트": 10 } }, qty: 1 }], mk({}), {}).map(r => r.need), [10, 4, 4, 4]);
 check("시세를 모르면 0이 아니라 모름", C.material(D, "금판", mk({})).cost, null);
 
 check("보너스는 더하기: 15 + 75 = 90%", C.bonus(D, { ...noBonus, mastery: 15, guarantee: "imp2" }).multiplier, 1.9);
@@ -39,8 +40,13 @@ const it = { name: "시험품", stack: 5, weight: 10, mats: { "은괴": 2 } };
 const sm = C.summary(D, [{ item: it, qty: 6, price: 1000 }], mk({ prices: { "은괴": 100 } }), { ...noBonus, mastery: 10, guarantee: "ogre" }, { rate: 3, guaranteePrice: 500, rewardGold: 0 });
 check("6개는 2칸, 무게 60", [sm.slots, sm.weight], [2, 60]);
 check("판매 6000×1.25 + 300 = 7800두카트", sm.ducats, 7800);
-check("차익 7800×3 − 1200 − 500 = 21700골드", sm.profit, 21700);
-check("보증서 이득 (900 + 300)×3 − 500 = 3100골드", Math.round(sm.guaranteeGain), 3100);
+check("받는 골드는 판매 두카트만큼: 6000×1.25", sm.gold, 7500);
+check("차익 7800×3 + 7500 − 1200 − 500 = 29200골드", sm.profit, 29200);
+check("6티어는 골드를 두카트의 절반만 받음", C.summary(D, [{ item: { ...it, season: true }, qty: 1, price: 1000 }], mk({ prices: { "은괴": 1 } }), noBonus, { rate: null, guaranteePrice: 0 }).gold, 500);
+check("골드 가치를 몰라도 골드 손익은 계산: 1000 − 200", C.summary(D, [{ item: it, qty: 1, price: 1000 }], mk({ prices: { "은괴": 100 } }), noBonus, { rate: null, guaranteePrice: 0 }).profit, 800);
+check("엑셀 1차: 1849400 × (15 + 5 + 75%) = 3606330", Math.round(1849400 * C.bonus(D, { ...noBonus, mastery: 15, harmony: 5, guarantee: "imp2" }).multiplier), 3606330);
+check("엑셀 2차: 337000 × (15 + 5 + 25%) = 488650", Math.round(337000 * C.bonus(D, { ...noBonus, mastery: 15, harmony: 5, guarantee: "imp" }).multiplier), 488650);
+check("보증서 이득 (900 + 300)×3 + 900 − 500 = 4000골드", Math.round(sm.guaranteeGain), 4000);
 check("보증서 가격을 모르면 합친 차익도 모름", C.summary(D, [{ item: it, qty: 1, price: 1 }], mk({ prices: { "은괴": 1 } }), { ...noBonus, guarantee: "ogre" }, { rate: 1, guaranteePrice: null }).profit, null);
 
 // 모든 경우를 직접 세어 본 답과 자동 채우기의 답 비교
@@ -73,7 +79,6 @@ const trip = q => C.summary(D, [{ item: it, qty: q, price: 1000 }], mk({ prices:
 check("두 번 운송하면 보증서도 두 장", [C.total([trip(6), trip(5)]).guaranteeGold, C.total([trip(6), trip(5)]).slots], [1000, 3]);
 check("하나라도 모르면 합계도 모름", C.total([trip(1), { ...trip(1), profit: null }]).profit, null);
 check("목요일 오전 7시에 새 주", ["2026-12-31T06:59:00+09:00", "2026-12-31T07:00:00+09:00"].map(t => C.week(Date.parse(t))), [0, 1]);
-check("확인하지 못한 제작법은 구매로", C.prep(D, [{ item: { name: "가", mats: { "마나 500 포션": 1 } }, qty: 1 }], mk({}), {}).map(r => [r.name, r.method]), [["마나 500 포션", "buy"]]);
 const A = AUCTION;
 check("롱소드는 띄어 쓴 이름도 검색", A.spellings("롱소드").keywords, ["롱소드", "롱,소드", "롱소,드"]);
 check("롱 소드는 붙여 쓴 이름도 검색", A.spellings("롱 소드").keywords, ["롱,소드", "롱소드"]);

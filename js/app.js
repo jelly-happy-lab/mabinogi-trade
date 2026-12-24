@@ -10,8 +10,8 @@
 
   // ---------- 저장 ----------
   const defaults = () => ({
-    top: { dest: "코르", grade: "ok", rate: null, rewardGold: null, minutes: null, snow: null },
-    posts: ["pera", "calida"],
+    top: { dest: "코르", grade: "ok", rate: null, minutes: null, snow: null },
+    posts: [],
     load: { transport: "alpaca", partner: "none", grandmaster: true, cover: false, extraSlots: null, extraWeight: null },
     bonus: { mastery: 15, harmony: null, william: null, other: null, guarantee: "none", double: false },
     guaranteePrice: {},
@@ -23,7 +23,7 @@
     qty: {},   // 실을 개수
     have: {},  // 가진 재료 개수
     // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주
-    prep: { tab: "goods", scope: "load", view: "skill", pick: "", week: null }
+    prep: { tab: "goods", scope: "load", view: "skill", pick: "", week: null, start: 0 }
   });
   let S = defaults();
   let canSave = true;
@@ -36,7 +36,9 @@
   } catch (e) { S = defaults(); }
   // 넥슨 데이터는 30일 안에 새로 받아야 해서, 오래된 자동 시세는 비움
   Object.keys(S.auto).forEach(n => { if (Date.now() - S.auto[n] > 30 * 864e5) { delete S.auto[n]; delete S.prices[n]; } });
-  // 확인하지 못한 제작법은 제작으로 고를 수 없음
+  // 예전 기본값(페라, 칼리다)이 저장된 채로 남지 않게 한 번만 비움
+  if (!S.prep.start) { if (!Object.values(S.qty).some(q => q > 0)) S.posts = []; S.prep.start = 1; }
+  // 제작법이 없는 재료는 제작으로 고를 수 없음
   Object.keys(S.modes).forEach(n => { if (S.modes[n] === "craft" && !D.recipes[n]) delete S.modes[n]; });
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; }
@@ -45,7 +47,9 @@
   // ---------- 도우미 ----------
   const fmt = n => Math.round(n).toLocaleString("ko-KR");
   const gold = n => n === null ? "미입력" : fmt(n);
-  const items = () => S.posts.flatMap(p => C.itemsOf(D, p));
+  const chosen = () => D.posts.filter(p => S.posts.includes(p.id)).map(p => p.id); // 정해진 순서. S.posts 는 고른 순서
+  const items = () => chosen().flatMap(p => C.itemsOf(D, p));
+
   const leftOf = i => S.left[i.key] === undefined ? i.limit : S.left[i.key];
   const qtyOf = i => S.qty[i.key] || 0;
   const priceOf = i => { const v = S.sell[S.top.dest + "|" + i.key]; return v === undefined ? null : v; };
@@ -53,7 +57,9 @@
   const bonuses = () => ({ ...S.bonus, harmony: S.bonus.harmony || 0, william: S.load.partner === "william" && partnerOk() ? S.bonus.william || 0 : 0, other: S.bonus.other || 0 });
   const partnerOk = () => D.transports.find(t => t.id === S.load.transport).partner;
   const lines = () => items().map(item => ({ item, qty: qtyOf(item), price: priceOf(item) }));
-  const skillOf = n => (D.recipes[n] || D.unsureRecipes[n] || {}).skill;
+  const skillOf = n => (D.recipes[n] || {}).skill;
+  const recipeText = r => Object.entries(r.mats).map(([m, n]) => `${m} ${n}`).join(", ") + (r.out ? ` (${r.out}개 제작)` : "");
+  const shopText = n => D.shop.includes(n) ? "<small>상점 구매 가능</small>" : "";
 
   // 숫자 입력칸. g/k = 저장 위치, 빈칸은 "모름"
   function num(g, k, label, max) {
@@ -66,7 +72,6 @@
   const check = (g, k, text) => `<label><input type="checkbox" data-g="${g}" data-k="${k}"${S[g][k] ? " checked" : ""}>${text}</label>`;
 
   const TABS = [["goods", "교역품"], ["prep", "재료 준비"], ["mats", "재료 시세"], ["load", "운송과 버프"]];
-  const CIRCUIT = ["karu", "oasis", "calida", "pera"]; // 교역소를 차례로 도는 4곳 (스카하는 교환 방식이 달라 뺌)
   const METHOD = { buy: "구매", craft: "제작", own: "직접 획득" };
 
   // 이름이 많으면 앞의 몇 개만
@@ -88,7 +93,7 @@
   // ---------- 입력칸 그리기 ----------
   function buildSettings() {
     $("posts").innerHTML = D.posts.map(p =>
-      `<button type="button" data-post="${p.id}" aria-pressed="${S.posts.includes(p.id)}">${p.name}</button>`).join("") + `<button type="button" data-act="circuit">스카하 외 전체</button>`;
+      `<button type="button" data-post="${p.id}" aria-pressed="${S.posts.includes(p.id)}">${p.name}</button>`).join("") + `<button type="button" data-act="circuit">스카하 외 전체</button><button type="button" data-act="none">선택 해제</button>`;
     $("route").innerHTML = `<div class="head"><h2>판매 조건</h2></div>
       <div class="fields">
         ${field("목적지", select("top", "dest", D.towns.map(t => [t, t]), "판매할 목적지"))}
@@ -115,13 +120,12 @@
         <span id="guaranteeField"></span>
         ${field("1두카트의 골드 가치 (선택)", num("top", "rate", "1두카트의 골드 가치"))}
       </div>
-      <p class="hint">골드 가치는 수익을 골드로 환산해 볼 때만 입력해요. 비워 두면 두카트로 표시돼요.</p>
+      <p class="hint">골드 가치는 두카트까지 골드로 환산해 볼 때만 입력해요.</p>
       <div class="checks">${check("bonus", "double", "교역 2배 이벤트")}</div>
       <h3>이동 속도</h3>
       <div class="fields">
         ${field("교역 의상 세공 효과 (%)", num("speed", "outfit", "교역 의상 세공 이동 속도 퍼센트", 100))}
         ${field("교역 소요 시간 (분)", num("top", "minutes", "한 번 교역에 걸린 시간"))}
-        ${field("판매 시 획득 골드", num("top", "rewardGold", "판매 때 함께 받는 골드"))}
       </div>
       <div class="checks">${check("speed", "robe", `알파카 로브 (+${D.robeSpeed}%)`)}${D.speedBuffs.map(b => check("speed", b.id, `${b.name} (+${b.pct}%)`)).join("")}</div>
       <p class="hint">이동 속도 <b id="speedOut"></b>. 의상 세공과 알파카 로브는 높은 쪽만 적용돼요.</p>`;
@@ -141,21 +145,21 @@
         <button type="button" data-act="week">횟수 초기화</button></div></div>
       <div id="messages" aria-live="polite"></div>
       ${list.length ? `<table><thead><tr><th>교역품</th><th class="num">남은 횟수</th><th class="num"><span class="destName"></span> 시세</th><th class="num">개당 재료비</th><th class="num"><span class="gainName"></span></th><th class="num">적재 수량</th></tr></thead>
-        ${S.posts.map(id => { const g = list.filter(i => i.post === id).sort((a, b) => b.tier - a.tier); return `<tbody><tr class="group"><th colspan="6"><div><b>${g[0].postName}</b><span data-fit="${id}"></span><span class="acts"><button type="button" class="text" data-topost="${id}">필요한 재료</button><button type="button" class="text" data-done="${id}">교환 완료</button></span></div></th></tr>
+        ${chosen().map(id => { const g = list.filter(i => i.post === id).sort((a, b) => b.tier - a.tier); return `<tbody><tr class="group"><th colspan="6"><div><b>${g[0].postName}</b><span data-fit="${id}"></span><span class="acts"><button type="button" class="text" data-topost="${id}">필요한 재료</button><button type="button" class="text" data-done="${id}">교환 완료</button></span></div></th></tr>
         ${g.map(i => `<tr><td class="name"><span class="tier t${i.tier}">T${i.tier}</span>${i.name}<small>${Object.entries(i.mats).map(([m, n]) => `${m} ${n}`).join(", ")}</small><small>무게 ${i.weight}, 한 칸 ${i.stack}개</small><small data-best="${i.key}"></small></td>
           <td class="num" data-l="남은 횟수"><input inputmode="numeric" data-g="left" data-k="${i.key}" data-t="num" data-max="${i.limit}" data-int="1" aria-label="${i.name} 남은 교환 횟수" value="${leftOf(i)}"></td>
           <td class="num" data-l="시세"><input inputmode="decimal" data-sell="${i.key}" aria-label="${i.name} 판매 시세" placeholder="두카트" value="${priceOf(i) === null ? "" : priceOf(i).toLocaleString("ko-KR")}"></td>
           <td class="num" data-l="개당 재료비"><span data-cost="${i.key}"></span></td><td class="num" data-l="개당 수익"><span data-gain="${i.key}"></span></td>
           <td class="num" data-l="적재 수량"><input inputmode="numeric" data-g="qty" data-k="${i.key}" data-t="num" data-int="1" data-max="${i.limit}" aria-label="${i.name} 실을 개수" value="${qtyOf(i) || ""}"></td></tr>`).join("")}</tbody>`; }).join("")}
       </table>
-      <p class="hint">교역소마다 한 번씩 운송하는 기준이에요. 시세는 보너스 적용 전 개당 가격이고, 교환 완료를 누르면 남은 횟수와 보유 재료에서 차감돼요. 남은 횟수는 매주 목요일 오전 7시에 초기화돼요.</p>` : `<p>교역소를 선택해 주세요.</p>`}`;
+      <p class="hint">시세는 보너스 적용 전 개당 가격이고, 교환 완료를 누르면 남은 횟수와 보유 재료에서 차감돼요. 남은 횟수는 매주 목요일 오전 7시에 초기화돼요.</p>` : `<p>교역소를 선택해 주세요.</p>`}`;
   }
 
   function buildMats() {
     const { main, sub } = materialNames();
     const row = (n, i) => {
       const r = D.recipes[n];
-      return `<tr><td class="name">${n}${D.unsureRecipes[n] ? `<small>${skillOf(n)}: 경매장 구매 기준</small>` : ""}${r ? `<small>${r.skill}: ${Object.entries(r.mats).map(([m, c]) => `${m} ${c}`).join(", ")}</small>` : ""}<small data-when="${n}"></small></td>
+      return `<tr><td class="name">${n}${r ? `<small>${r.skill}: ${recipeText(r)}</small>` : ""}${shopText(n)}<small data-when="${n}"></small></td>
         <td class="num" data-l="구매가">${num("prices", n, n + " 경매장 시세")}</td>
         <td class="num" data-l="제작비"><span data-craft="${n}"></span></td>
         <td class="num" data-l="성공률 (%)">${r ? num("rates", n, n + " 제작 성공률", 100) : ""}</td>
@@ -183,7 +187,7 @@
     items().forEach(i => {
       const c = C.itemCost(D, i, M).cost, p = priceOf(i);
       put("data-cost", i.key, gold(c));
-      const gain = p === null ? null : rate === null ? p * B.withoutGuarantee : c === null ? null : p * B.withoutGuarantee * rate - c;
+      const gain = p === null ? null : rate === null ? p * B.withoutGuarantee : c === null ? null : p * B.withoutGuarantee * (rate + C.goldRate(D, i)) - c;
       put("data-gain", i.key, gain === null ? "미입력" : `<span class="${gain < 0 ? "loss" : ""}">${fmt(gain)}${rate === null ? "두카트" : "골드"}</span>`);
       // 다른 목적지에 더 비싼 시세를 적어 둔 적이 있으면 알려 줌
       let best = null;
@@ -206,15 +210,15 @@
   function refreshResult(M) {
     const cap = C.capacity(D, S.load), L = lines(), gid = S.bonus.guarantee;
     const gp = gid === "none" ? 0 : S.guaranteePrice[gid];
-    // 교역소마다 따로 싣고 따로 팜. 보증서도 한 번에 하나씩 씀
-    const loads = S.posts.map(id => { const list = L.filter(l => l.item.post === id); return { id, list, sum: C.summary(D, list, M, bonuses(), { rate: S.top.rate, guaranteePrice: gp === undefined ? null : gp, rewardGold: S.top.rewardGold }) }; });
+    // 한 번에 교역소 한 곳의 물품만 싣고 가서 팜. 보증서도 한 번에 하나씩 씀
+    const loads = chosen().map(id => { const list = L.filter(l => l.item.post === id); return { id, list, sum: C.summary(D, list, M, bonuses(), { rate: S.top.rate, guaranteePrice: gp === undefined ? null : gp }) }; });
     loads.forEach(l => { l.over = l.sum.slots > cap.slots || l.sum.weight > cap.weight; });
     const full = loads.filter(l => l.sum.count), trips = Math.max(1, full.length);
     const R = full.length ? C.total(full.map(l => l.sum)) : C.summary(D, [], M, bonuses(), { rate: S.top.rate, guaranteePrice: 0 });
     const over = loads.filter(l => l.over).map(l => l.list[0].item.postName);
     loads.forEach(l => {
-      const e = document.querySelector(`[data-fit="${l.id}"]`), port = D.posts.find(x => x.id === l.id).harbor;
-      if (e) { e.textContent = `${fmt(l.sum.slots)} / ${fmt(cap.slots)}칸, 무게 ${fmt(l.sum.weight)} / ${fmt(cap.weight)}${port ? `, ${port} 항구` : ""}`; e.className = l.over ? "loss" : ""; }
+      const e = document.querySelector(`[data-fit="${l.id}"]`), way = D.posts.find(x => x.id === l.id).tunnel;
+      if (e) { e.textContent = `${fmt(l.sum.slots)} / ${fmt(cap.slots)}칸, 무게 ${fmt(l.sum.weight)} / ${fmt(cap.weight)}${way ? `, 마나터널 ${way}` : ""}`; e.className = l.over ? "loss" : ""; }
       const b = document.querySelector(`[data-done="${l.id}"]`); if (b) b.disabled = !l.sum.count;
     });
     const errors = [];
@@ -225,15 +229,15 @@
     if (many.length) errors.push("남은 교환 횟수를 초과했어요: " + names3(many));
     if (marketText) msgs.push(`<span id="goodsMsg" role="status">${marketText}</span>`);
     else if (R.noCost.length) msgs.push(`재료 시세가 필요한 교역품 ${R.noCost.length}종 <button type="button" class="text" data-act="market">경매장 시세 적용</button>`);
-    if (R.noPrice.length) msgs.push(`판매 시세를 입력하면 예상 ${S.top.rate === null ? "두카트" : "차익"}가 표시돼요. 게임의 마을별 시세 창에서 확인할 수 있어요.`.replace("차익가", "차익이"));
-    if (R.guaranteeGold === null && S.top.rate !== null) msgs.push("보증서 가격을 입력하면 차익이 계산돼요.");
+    if (R.noPrice.length) msgs.push(`판매 시세를 입력하면 예상 두카트와 골드가 표시돼요. 게임의 마을별 시세 창에서 확인할 수 있어요.`);
+    if (R.guaranteeGold === null) msgs.push("보증서 가격을 입력하면 차익이 계산돼요.");
     if (R.count && gid === "imp3") msgs.push("특별한 보증서의 즉시 획득 두카트는 포함하지 않았어요.");
     if (R.guaranteeGain !== null && !R.noPrice.length) msgs.push(`이 보증서를 쓰면 ${fmt(Math.abs(R.guaranteeGain))}골드 ${R.guaranteeGain >= 0 ? "이득" : "손해"}예요.`);
 
     const unpriced = R.noPrice.length && R.noPrice.length === L.filter(l => l.qty > 0).length;
     // 시세를 하나도 안 넣었으면 금액 대신 교환 재료를 얼마나 준비했는지 보여 줌
     const direct = unpriced ? C.prep(D, L, M, S.have).filter(r => r.direct) : [];
-    const showProfit = R.count && R.profit !== null;
+    const showProfit = R.count && R.profit !== null && S.top.rate !== null; // 두카트까지 골드로 합칠 때만 차익을 크게 보여 줌
     const perHour = S.top.minutes > 0 && R.count ? 60 / (S.top.minutes * trips) : null;
     const amount = showProfit ? fmt(R.profit) + "골드" : R.count ? unpriced ? `${direct.filter(r => r.short <= 0).length} / ${direct.length}종` : fmt(R.ducats) + "두카트" : "짐이 비어 있어요";
     const what = showProfit ? "예상 차익" : "예상 시즌 두카트";
@@ -246,12 +250,13 @@
     ];
     $("money").innerHTML = `${unpriced && !showProfit ? "교환 재료 준비" : `${S.top.dest} ${what}`}<b>${amount}</b><p>${fit.map(span).join("")}</p>`;
     // 스크롤 위치와 상관없이 늘 같은 내용을 보여 줘서 줄이 흔들리지 않게 함
-    const facts = [["", unpriced && !showProfit ? "교환 재료 " + amount : amount], ...fit];
+    const facts = [["", unpriced && !showProfit ? "교환 재료 " + amount : amount], ...fit.map(f => ["fit " + f[0], f[1]])];
     if (R.count && showProfit) facts.push(["", `판매 ${fmt(R.ducats)}두카트`]);
     // 시세를 모르는 재료가 있으면 공짜로 보이지 않게 알려 줌
     if (R.count) facts.push(["", !R.noCost.length ? `재료비 ${fmt(R.cost)}골드` : R.cost ? `재료비 ${fmt(R.cost)}골드 (일부 미입력)` : "재료 시세 미입력"]);
     if (R.count && gid !== "none") facts.push(["", R.guaranteeGold === null ? "보증서 가격 미입력" : `보증서${trips > 1 ? ` ${trips}장` : ""} ${fmt(R.guaranteeGold)}골드`]);
-    if (R.count && S.top.rewardGold) facts.push(["", `획득 골드 ${fmt(S.top.rewardGold * trips)}`]);
+    if (R.count && !unpriced) facts.push(["", `획득 골드 ${fmt(R.gold)}`]);
+    if (R.count && !showProfit && R.profit !== null) facts.push([R.profit < 0 ? "bad" : "", `골드 손익 ${fmt(R.profit)}`]);
     if (perHour) facts.push(["", "시간당 " + (showProfit ? fmt(R.profit * perHour) + "골드" : fmt(R.ducats * perHour) + "두카트")]);
     $("numbers").innerHTML = facts.map(span).join("");
     $("errors").textContent = errors.join(" ");
@@ -274,7 +279,6 @@
   // 구매가와 제작비를 견줘 더 나은 쪽을 알려 줌
   function advice(r, M) {
     const c = C.material(D, r.name, M), link = n => `<button type="button" class="text" data-toprice="${n}">시세 입력</button>`;
-    if (D.unsureRecipes[r.name]) return `${c.buy === null ? `구매가 미입력 ${link(r.name)}` : `구매가 ${fmt(c.buy)}`}<br>경매장 구매 기준`;
     if (!D.recipes[r.name]) return c.buy === null ? `구매가 미입력 ${link(r.name)}` : `구매가 ${fmt(c.buy)}`;
     if (c.craft === null) {
       const why = c.missing.length ? c.missing : [r.name];
@@ -305,9 +309,10 @@
   function drawPrep(M) {
     const week = S.prep.scope === "week";
     const L = items().map(i => ({ item: i, qty: week ? leftOf(i) : qtyOf(i) })).sort((a, b) => b.item.tier - a.item.tier);
-    if (S.prep.view === "post") L.sort((a, b) => S.posts.indexOf(a.item.post) - S.posts.indexOf(b.item.post));
-    const rows = C.prep(D, L, M, S.have), groups = prepGroups(rows, L);
-    const shown = groups.some(g => g.id === S.prep.pick) ? groups.filter(g => g.id === S.prep.pick) : groups;
+    const order = chosen();
+    if (S.prep.view === "post") L.sort((a, b) => order.indexOf(a.item.post) - order.indexOf(b.item.post));
+    const rows = C.prep(D, L, M, S.have), sets = prepGroups(rows, L);
+    const shown = sets.some(g => g.id === S.prep.pick) ? sets.filter(g => g.id === S.prep.pick) : sets;
     const all = shown.flatMap(g => g.rows), done = list => list.filter(r => r.short <= 0).length;
     // 교환 재료를 전부 살 때와 추천대로 준비할 때의 차이
     const auto = { ...M, modes: {} };
@@ -318,15 +323,15 @@
     const again = el && el.closest("#prep") && ["scope", "view", "pick", "ready"].find(a => a in el.dataset), value = again && el.dataset[again];
     const seg = (attr, list, now) => list.map(([id, t]) => `<button type="button" class="seg" data-${attr}="${id}" aria-pressed="${now === id}">${t}</button>`).join("");
     const row = r => { const c = D.recipes[r.name], mode = S.modes[r.name] || "auto", v = C.material(D, r.name, M), both = v.buy !== null && v.craft !== null; // 둘 다 알아야 추천
-      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><span>${r.name}</span></label>${c ? `<small>${S.prep.view === "skill" ? "" : c.skill + ": "}${Object.entries(c.mats).map(([m, n]) => `${m} ${n}`).join(", ")}</small>` : ""}<small>사용처: ${names3(r.uses)}</small></td>
+      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><span>${r.name}</span></label>${c ? `<small>${S.prep.view === "skill" ? "" : c.skill + ": "}${recipeText(c)}</small>` : ""}${shopText(r.name)}<small>사용처: ${names3(r.uses)}</small></td>
         <td class="num" data-l="필요"><span>${fmt(r.need)}</span></td>
         <td class="num" data-l="보유"><input inputmode="numeric" autocomplete="off" data-g="have" data-k="${r.name}" data-t="num" data-int="1" aria-label="${r.name} 보유 수량" value="${S.have[r.name] === undefined ? "" : fmt(S.have[r.name])}"></td>
         <td class="num" data-l="부족"><b>${r.short > 0 ? fmt(r.short) : "완료"}</b></td>
         <td class="wide" data-l="조달"><select data-g="modes" data-k="${r.name}" aria-label="${r.name} 조달 방법">${[["auto", mode === "auto" ? `${both ? "추천" : "자동"} (${METHOD[r.method]})` : both ? "추천" : "자동"], ["buy", "구매"], ...(c ? [["craft", "제작"]] : []), ["own", "직접 획득"]].map(o => `<option value="${o[0]}"${mode === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select><small>${advice(r, M)}</small></td></tr>`; };
     $("prep").innerHTML = `<div class="head"><h2>재료 준비</h2><div class="buttons" role="group" aria-label="준비 목록 기준">${seg("scope", [["load", "이번 적재"], ["week", "주간 전체"]], S.prep.scope)}</div></div>
       ${rows.length ? `<div class="buttons" role="group" aria-label="묶는 기준">${seg("view", VIEWS, S.prep.view)}</div>
-      <div class="picks" role="group" aria-label="골라 보기">${[{ id: "", title: "전체", rows: groups.flatMap(g => g.rows) }, ...groups].map(g => `<button type="button" data-pick="${g.id}" aria-pressed="${(shown === groups ? "" : S.prep.pick) === g.id}">${g.title} <span>${done(g.rows)}/${g.rows.length}</span></button>`).join("")}</div>
-      <p>${all.length}종 중 <b>${done(all)}종</b> 준비 완료${shown === groups && saved >= 1 ? `. 추천대로 조달하면 교환 재료를 모두 구매할 때보다 <b>${fmt(saved)}골드</b> 절약` : ""}</p>
+      <div class="picks" role="group" aria-label="골라 보기">${[{ id: "", title: "전체", rows: sets.flatMap(g => g.rows) }, ...sets].map(g => `<button type="button" data-pick="${g.id}" aria-pressed="${(shown === sets ? "" : S.prep.pick) === g.id}">${g.title} <span>${done(g.rows)}/${g.rows.length}</span></button>`).join("")}</div>
+      <p>${all.length}종 중 <b>${done(all)}종</b> 준비 완료${shown === sets && saved >= 1 ? `. 추천대로 조달하면 교환 재료를 모두 구매할 때보다 <b>${fmt(saved)}골드</b> 절약` : ""}</p>
       <table class="prep"><thead><tr><th>재료</th><th class="num">필요</th><th class="num">보유</th><th class="num">부족</th><th class="wide">조달</th></tr></thead>
       ${shown.map(g => `<tbody><tr class="group"><th colspan="5"><div><b>${g.title}</b><span>${done(g.rows)} / ${g.rows.length}종 완료</span></div></th></tr>${g.rows.map(row).join("")}</tbody>`).join("")}</table>` : `<p>${!items().length ? "교역소를 선택해 주세요." : week ? "이번 주 교환을 모두 마쳤어요." : "교역품을 적재하면 필요한 재료가 표시돼요."}</p>`}`;
     if (at) {
@@ -362,10 +367,16 @@
   }
 
   // ---------- 버튼 ----------
+  function pick(ids) {
+    S.posts = ids; marketText = "";
+    document.querySelectorAll("[data-post]").forEach(b => b.setAttribute("aria-pressed", ids.includes(b.dataset.post)));
+    buildGoods(); buildMats(); refresh();
+  }
+
   // 높은 티어부터: 시세가 없어도 채움
   function fillTier() {
     const cap = C.capacity(D, S.load);
-    S.posts.forEach(id => {
+    chosen().forEach(id => {
       const list = items().filter(i => i.post === id);
       const best = C.tierLoad(list.map(i => ({ key: i.key, tier: i.tier, price: priceOf(i), max: Math.floor(leftOf(i)), stack: i.stack, weight: i.weight })), cap);
       list.forEach(i => { S.qty[i.key] = best[i.key] || 0; });
@@ -381,10 +392,10 @@
       const p = priceOf(i), c = C.itemCost(D, i, M).cost;
       let value = 0;
       if (p === null || (rate !== null && c === null)) skipped.push(i.name);
-      else value = rate === null ? p : p * B.multiplier * rate - c;
+      else value = rate === null ? p : p * B.multiplier * (rate + C.goldRate(D, i)) - c;
       return { key: i.key, post: i.post, value, max: Math.floor(leftOf(i)), stack: i.stack, weight: i.weight };
     });
-    S.posts.forEach(id => {
+    chosen().forEach(id => {
       const one = list.filter(i => i.post === id), best = C.bestLoad(one, C.capacity(D, S.load));
       one.forEach(i => { S.qty[i.key] = best[i.key] || 0; });
     });
@@ -451,12 +462,11 @@
     if (b.dataset.post) {
       const id = b.dataset.post;
       S.posts = S.posts.includes(id) ? S.posts.filter(p => p !== id) : S.posts.concat(id);
-      b.setAttribute("aria-pressed", S.posts.includes(id));
-      marketText = "";
-      buildGoods(); buildMats(); refresh();
+      pick(S.posts);
     }
     const d = b.dataset;
-    if (d.act === "circuit") { S.posts = CIRCUIT.slice(); buildSettings(); buildGoods(); buildMats(); refresh(); }
+    if (d.act === "circuit") { pick(["karu", "oasis", "calida", "pera"]); }
+    if (d.act === "none") pick([]);
     if (d.tab) { S.prep.tab = d.tab; showTab(true); save(); document.querySelector(`[data-tab="${d.tab}"]`).focus({ preventScroll: true }); }
     if (d.view) { S.prep.view = d.view; S.prep.pick = ""; refresh(); }
     if ("pick" in d) { S.prep.pick = d.pick; refresh(); if (scrollY > $("hero").offsetHeight) toTop(); }

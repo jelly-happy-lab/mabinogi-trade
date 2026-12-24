@@ -9,7 +9,7 @@ window.CALC = (function () {
   function itemsOf(data, postId) {
     const post = data.posts.find(p => p.id === postId);
     const list = post.items.map(i => ({ ...i }));
-    if (data.tier6[postId]) list.push({ tier: 6, ...data.tier6[postId] });
+    if (data.tier6[postId]) list.push({ tier: 6, season: true, ...data.tier6[postId] });
     return list.map(i => ({ ...i, post: postId, postName: post.name, key: postId + ":" + i.name }));
   }
 
@@ -44,7 +44,7 @@ window.CALC = (function () {
         if (r.cost === null) missing.push(m); else sum += r.cost * n;
       });
       const rate = market.rates[name] === undefined ? 100 : market.rates[name];
-      if (!missing.length && rate > 0) craft = sum / (rate / 100);
+      if (!missing.length && rate > 0) craft = sum / (recipe.out || 1) / (rate / 100);
     }
     const mode = market.modes[name] || "auto";
     let method = mode, cost;
@@ -123,16 +123,19 @@ window.CALC = (function () {
     return result;
   }
 
-  // 짐 전체 결과. lines = [{ item, qty, price }], rate = 1두카트당 골드(null이면 합치지 않음)
+  // 두카트 1당 함께 받는 골드
+  const goldRate = (data, item) => item.season ? data.goldRate.season : data.goldRate.normal;
+
+  // 짐 전체 결과. lines = [{ item, qty, price }], rate = 1두카트의 골드 가치(null이면 받은 골드만 셈)
   function summary(data, lines, market, bonuses, opt) {
     const bo = bonus(data, bonuses);
-    let slots = 0, weight = 0, base = 0, cost = 0, count = 0;
+    let slots = 0, weight = 0, base = 0, goldBase = 0, cost = 0, count = 0;
     const noPrice = [], noCost = [];
     lines.filter(l => l.qty > 0).forEach(l => {
       count += l.qty;
       slots += slotsFor(l.qty, l.item.stack);
       weight += l.qty * l.item.weight;
-      if (l.price === null) noPrice.push(l.item.name); else base += l.price * l.qty;
+      if (l.price === null) noPrice.push(l.item.name); else { base += l.price * l.qty; goldBase += l.price * l.qty * goldRate(data, l.item); }
       const c = itemCost(data, l.item, market);
       if (c.cost === null) noCost.push(l.item.name); else cost += c.cost * l.qty;
     });
@@ -140,13 +143,13 @@ window.CALC = (function () {
     const instant = used ? (bo.guarantee.instant || 0) : 0;
     const ducats = base * bo.multiplier + instant;
     const guaranteeGold = used ? opt.guaranteePrice : 0; // 가격 미입력이면 null
-    const known = opt.rate !== null && guaranteeGold !== null && !noPrice.length && !noCost.length;
-    const gold = opt.rewardGold || 0;
+    const known = guaranteeGold !== null && !noPrice.length && !noCost.length;
+    const gold = goldBase * bo.multiplier, rate = opt.rate || 0; // 골드 가치를 모르면 받은 골드만 셈
     return {
-      count, slots, weight, base, ducats, cost, guaranteeGold, noPrice, noCost,
-      profit: known ? ducats * opt.rate + gold - cost - guaranteeGold : null,
-      guaranteeGain: used && opt.rate !== null && guaranteeGold !== null
-        ? (base * (bo.multiplier - bo.withoutGuarantee) + instant) * opt.rate - guaranteeGold : null
+      count, slots, weight, base, ducats, gold, cost, guaranteeGold, noPrice, noCost,
+      profit: known ? ducats * rate + gold - cost - guaranteeGold : null,
+      guaranteeGain: used && guaranteeGold !== null
+        ? (base * rate + goldBase) * (bo.multiplier - bo.withoutGuarantee) + instant * rate - guaranteeGold : null
     };
   }
 
@@ -154,7 +157,7 @@ window.CALC = (function () {
   function total(list) {
     const add = k => list.reduce((n, r) => n === null || r[k] === null ? null : n + r[k], 0);
     const out = { noPrice: list.flatMap(r => r.noPrice), noCost: list.flatMap(r => r.noCost) };
-    ["count", "slots", "weight", "base", "ducats", "cost", "guaranteeGold", "profit", "guaranteeGain"].forEach(k => { out[k] = add(k); });
+    ["count", "slots", "weight", "base", "ducats", "gold", "cost", "guaranteeGold", "profit", "guaranteeGain"].forEach(k => { out[k] = add(k); });
     return out;
   }
 
@@ -182,8 +185,11 @@ window.CALC = (function () {
       stock[name] = (stock[name] || 0) - got;
       row.need += qty; row.short += short;
       const rate = market.rates[name] === undefined ? 100 : market.rates[name];
-      if (method === "craft" && short > 0 && rate > 0) Object.entries(data.recipes[name].mats).forEach(([m, n]) =>
-        add(m, Math.ceil(short * n / (rate / 100) - 1e-9), seen.concat(name), name, false));
+      if (method === "craft" && short > 0 && rate > 0) {
+        // 한 번에 여러 개가 나오면 만드는 횟수를 올림해서 셈
+        const times = Math.ceil(short / (data.recipes[name].out || 1)) / (rate / 100);
+        Object.entries(data.recipes[name].mats).forEach(([m, n]) => add(m, Math.ceil(times * n - 1e-9), seen.concat(name), name, false));
+      }
     }
     lines.filter(l => l.qty > 0).forEach(l => Object.entries(l.item.mats).forEach(([m, n]) => add(m, n * l.qty, [], l.item.name, true)));
     return Object.values(rows);
@@ -235,7 +241,7 @@ window.CALC = (function () {
     const out = {};
     const walk = (name, n, seen) => {
       out[name] = (out[name] || 0) + n;
-      if (data.recipes[name] && !seen.includes(name)) Object.entries(data.recipes[name].mats).forEach(([m, c]) => walk(m, n * c, seen.concat(name)));
+      if (data.recipes[name] && !seen.includes(name)) Object.entries(data.recipes[name].mats).forEach(([m, c]) => walk(m, Math.ceil(n / (data.recipes[name].out || 1)) * c, seen.concat(name)));
     };
     lines.forEach(l => Object.entries(l.item.mats).forEach(([m, c]) => walk(m, l.qty * c, [])));
     return out;
@@ -251,5 +257,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, tierLoad, summary, total, week, prep, byPost, speed, slotsFor };
+  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, tierLoad, summary, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();
