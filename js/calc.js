@@ -126,6 +126,23 @@ window.CALC = (function () {
   // 두카트 1당 함께 받는 골드
   const goldRate = (data, item) => item.season ? data.goldRate.season : data.goldRate.normal;
 
+  /*
+    한 교역소의 짐을 최대 이익으로 채움. list = [{ item, price, left }], rate = 1두카트의 가치
+    이익 = 두카트 가치 + 받는 골드 - 재료비. 이익이 없는 것은 싣지 않음
+    돌려주는 값: { qty: {key: 개수}, out: [재료비가 더 커서 뺀 이름], unknown: [시세를 몰라 뺀 이름], tier: 모두 몰라서 티어순으로 채웠는지 }
+  */
+  function bestFill(data, list, market, bonuses, rate, cap) {
+    const mul = bonus(data, bonuses).multiplier, out = [], unknown = [];
+    const rows = list.map(({ item, price, left }) => {
+      const cost = itemCost(data, item, market).cost, known = price !== null && cost !== null;
+      const value = known ? price * mul * (rate + goldRate(data, item)) - cost : 0;
+      if (left > 0 && !known) unknown.push(item.name); else if (left > 0 && value <= 0) out.push(item.name);
+      return { key: item.key, tier: item.tier, price, value, max: Math.floor(left), stack: item.stack, weight: item.weight };
+    });
+    const tier = unknown.length > 0 && unknown.length === rows.filter(r => r.max > 0).length;
+    return { qty: tier ? tierLoad(rows, cap) : bestLoad(rows, cap), out, unknown, tier };
+  }
+
   // 짐 전체 결과. lines = [{ item, qty, price }], rate = 1두카트의 골드 가치(null이면 받은 골드만 셈)
   function summary(data, lines, market, bonuses, opt) {
     const bo = bonus(data, bonuses);
@@ -257,5 +274,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, tierLoad, summary, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

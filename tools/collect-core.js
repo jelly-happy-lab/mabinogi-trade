@@ -14,13 +14,15 @@ window.COLLECT = (function () {
   // 조회할 재료와 일주일에 필요한 개수
   function names(D, C) {
     const items = D.posts.flatMap(p => C.itemsOf(D, p.id));
-    return { need: C.needs(D, items.map(i => ({ item: i, qty: i.limit }))), direct: new Set(items.flatMap(i => Object.keys(i.mats))) };
+    const need = C.needs(D, items.map(i => ({ item: i, qty: i.limit })));
+    D.guarantees.forEach(g => { if (g.item) need[g.item] = 1; }); // 보증서 가격도 함께
+    return { need, extra: new Set(D.guarantees.map(g => g.item).filter(Boolean)), direct: new Set(items.flatMap(i => Object.keys(i.mats))) };
   }
 
-  // 다시 받을 때가 된 재료를 오래된 것부터. 같은 때 받았으면 교환 재료부터
+  // 다시 받을 때가 된 재료를 오래된 것부터. 같은 때 받았으면 교환 재료부터. 보증서는 처음 한 번만 받고, 그 뒤에는 전체를 받을 때 함께 새로 고침
   function due(D, C, old, now) {
-    const { need, direct } = names(D, C), rec = old.items || {};
-    return Object.keys(need).filter(n => !rec[n] || now - rec[n].t >= (rec[n].p === null ? EVERY_NONE : EVERY))
+    const { need, direct, extra } = names(D, C), rec = old.items || {};
+    return Object.keys(need).filter(n => !rec[n] || !extra.has(n) && now - rec[n].t >= (rec[n].p === null ? EVERY_NONE : EVERY))
       .sort((a, b) => (rec[a] ? rec[a].t : 0) - (rec[b] ? rec[b].t : 0) || direct.has(b) - direct.has(a));
   }
 

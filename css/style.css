@@ -124,6 +124,7 @@ th:first-child, td:first-child { padding-left: 0; }
 /* 제목과 글자를 입력칸 안의 숫자와 같은 선에 맞춤 */
 th.num, td.num { padding-right: 19px; } td.num:has(input) { padding-right: 8px; }
 td input:not([type=checkbox]) { width: 104px; min-height: 36px; margin-block: -7px; text-align: right; }
+td.num small { font-size: 12px; margin-right: -6px; }
 td small { display: block; color: var(--soft); font-size: 13px; line-height: 1.5; }
 /* 내려도 열 제목과 묶음 제목이 위에 남음 */
 thead th { position: sticky; top: var(--top, 0px); z-index: 2; height: 34px; background: #fff; border-bottom: 1px solid var(--edge); white-space: nowrap; }
@@ -138,6 +139,14 @@ button:disabled { opacity: .45; cursor: default; }
 .loss { color: var(--bad); }
 #messages p { background: #f8f4fa; border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; }
 
+/* 첫 화면의 기본 설정 카드 */
+#setup { display: grid; grid-template-columns: repeat(3, 172px); gap: 8px; margin-top: 4px; }
+.card { display: block; min-height: 58px; padding: 7px 12px 6px; border-radius: 14px; background: #ffffffd9; text-align: left; cursor: pointer; }
+.card:hover, button.card:hover { background: #fff; }
+.card span { display: block; font-size: 12px; line-height: 1.4; color: var(--soft); white-space: nowrap; } .card i { font-style: normal; font-weight: 600; }
+.card b { display: flex; align-items: center; gap: 7px; min-height: 26px; font-weight: 700; }
+.card select { min-height: 26px; padding: 0 18px 0 0 !important; border: 0; border-radius: 4px; font-weight: 700; background-color: transparent !important; background-position: right 0 center !important; }
+.card select:disabled { color: var(--soft); opacity: .6; }
 #hero .main, #hero .quiet { min-height: 48px; padding-inline: 20px; }
 .seg[aria-pressed=true] { background: var(--ink); color: #fff; }
 
@@ -181,11 +190,14 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .compact #hero .search .main { min-height: 40px; }
 .more { margin-top: 12px; }
 
+/* 낮은 창: 설정 카드가 상자를 가리지 않게 알파카를 작게 */
+@media (max-height: 740px) and (min-width: 701px) { .walker { width: 480px; } }
+
 @media (max-width: 700px) {
   .in { padding-inline: 16px; }
   #hero { height: clamp(520px, 100vh - 110px, 640px); }
   .chips { width: 100%; margin-left: -8px; gap: 0; }
-  #money { margin: 14px 0; }
+  #money { margin: 10px 0; } #setup { grid-template-columns: 1fr 1fr; gap: 6px; } .card { min-height: 52px; padding: 5px 10px 4px; }
   .land { width: 1280px; left: -560px; }
   .walker { width: 91%; right: 5%; bottom: 3%; }
   .crate .count { display: none; }

@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
-<script src="js/data.js?v=12"></script><script src="js/calc.js?v=12"></script><script src="js/auction.js?v=12"></script><script src="tools/collect-core.js?v=12"></script>
+<script src="js/data.js?v=13"></script><script src="js/calc.js?v=13"></script><script src="js/auction.js?v=13"></script><script src="tools/collect-core.js?v=13"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -85,6 +85,9 @@ check("롱 소드는 붙여 쓴 이름도 검색", A.spellings("롱 소드").key
 check("색상 네 가지 형식", ["255,120,30", "R:255 G:120 B:30", "#FF781E", "0xFFFF781E"].map(v => A.colorOf({ option_type: "아이템 색상", option_sub_type: "파트 A", option_value: v })), ["rgb(255,120,30)", "rgb(255,120,30)", "#ff781e", "#ff781e"]);
 check("높은 티어부터: 6티어 2개, 남은 칸에 5티어", C.tierLoad([{ key: "a", tier: 5, max: 9, stack: 5, weight: 30 }, { key: "b", tier: 6, max: 2, stack: 2, weight: 35 }], { slots: 2, weight: 200 }), { b: 2, a: 4 });
 
+const fl = (cost, left) => C.bestFill(D, [{ item: { key: "a", name: "비싼 것", tier: 6, stack: 2, weight: 10, season: true, mats: { "은괴": 1 } }, price: 100, left: 2 }, { item: { key: "b", name: "싼 것", tier: 4, stack: 5, weight: 10, mats: { "금괴": 1 } }, price: 100, left: 5 }], mk({ prices: cost }), noBonus, 2, { slots: 1, weight: 100 });
+check("최대 이익: 재료비 251이면 100×(2+0.5)보다 커서 빼고 티어가 낮은 것을 실음", [fl({ "은괴": 251, "금괴": 10 }).qty, fl({ "은괴": 251, "금괴": 10 }).out], [{ b: 5 }, ["비싼 것"]]);
+check("최대 이익: 시세를 모두 모르면 상위 티어부터", [fl({}).qty, fl({}).tier], [{ a: 2 }, true]);
 check("이동 속도: 의상 15와 로브 20 중 큰 쪽 + 포션 10", C.speed(D, { outfit: 15, robe: true, potion: true }), 30);
 
 const need = C.needs(D, [{ item: { mats: { "건초 더미": 2 } }, qty: 3 }]);
@@ -123,7 +126,7 @@ check("매물이 없으면 모름", C.buyPrice([], 3), null);
   let st = {}, most = 0, scans = 0;
   for (let d = 0; d < 3; d++) for (const [h, all] of [[0, 0], [3, 1], [8, 1], [11, 0]]) {
     const at = now + d * 24 * H + h * H;
-    if (all && COLLECT.canScan(st, { pages: 325 }, at)) { scans++; st = { items: Object.fromEntries(Object.entries(st.items).map(([n, r]) => [n, { ...r, t: at }])), calls: st.calls.filter(c => at - c.t < 24 * H).concat({ t: at, n: 325 }) }; }
+    if (all && COLLECT.canScan(st, { pages: 328 }, at)) { scans++; st = { items: Object.fromEntries(Object.entries(st.items).map(([n, r]) => [n, { ...r, t: at }])), calls: st.calls.filter(c => at - c.t < 24 * H).concat({ t: at, n: 328 }) }; }
     else st = await go(st, at);
     most = Math.max(most, st.calls.reduce((s, c) => s + c.n, 0));
   }
