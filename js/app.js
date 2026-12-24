@@ -447,7 +447,7 @@
     if (loading) { again = true; return; }
     if (!AUCTION.hasKey()) {
       const r = await applyShared();
-      say(r.n ? "재료 시세를 새로 적용했어요." : r.any ? "이미 최신 시세예요. 재료 시세는 3~6시간마다 바뀌어요." : "모아 둔 시세가 아직 없어요. 경매장 페이지에서 API 키를 저장하면 바로 조회할 수 있어요.");
+      say(r.n ? "재료 시세를 새로 적용했어요." : r.any ? "이미 최신 시세예요. 재료 시세는 오후 2시부터 새벽 1시 사이에 하루 네 번 바뀌어요." : "모아 둔 시세가 아직 없어요. 경매장 페이지에서 API 키를 저장하면 바로 조회할 수 있어요.");
       return refresh();
     }
     const { main, sub } = materialNames(), all = main.concat(sub), none = [], few = [], keep = auto ? 6 * 36e5 : 6e5;

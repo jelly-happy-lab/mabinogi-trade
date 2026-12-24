@@ -1,12 +1,15 @@
 /*
-  [시세 모으기] 어떤 재료를 언제 다시 조회할지 정하고 결과를 정리합니다.
+  [시세 모으기] 재료 시세와 경매장 전체 목록을 어떻게 받을지 정하고 결과를 정리합니다.
   깃허브에서는 collect.mjs 가, 검사할 때는 tests.html 이 부릅니다. 키와 통신은 여기서 다루지 않습니다.
+  매물 목록은 남기지 않고, 아이템별로 계산한 값만 남깁니다.
 */
 window.COLLECT = (function () {
-  const HOUR = 36e5;
-  const EVERY = { direct: 3 * HOUR, sub: 6 * HOUR, none: 24 * HOUR }; // 교환 재료, 제작 재료, 매물이 없던 재료
-  const DAY_MAX = 900; // 개발 단계 키는 하루 1,000번. 여유를 두고 멈춤
-  const SLACK = 20 * 6e4; // 깃허브 실행 시각이 조금씩 달라서 두는 여유
+  const HOUR = 36e5, DAY = 24 * HOUR;
+  const DAY_MAX = 940; // 개발 단계 키는 하루 1,000번. 여유를 두고 멈춤
+  const EVERY = 2 * HOUR, EVERY_NONE = 20 * HOUR; // 재료를 다시 받는 최소 간격, 매물이 없던 재료의 간격
+  const CATS = "개조석, 검, 경갑옷, 기타, 기타 소모품, 기타 스크롤, 기타 장비, 기타 재료, 꼬리, 날개, 낭만농장/달빛섬, 너클, 던전 통행증, 도끼, 도면, 둔기, 듀얼건, 랜스, 로브, 마기그래프, 마기그래프 도안, 마도서, 마리오네트, 마법가루, 마비노벨, 마족 스크롤, 말풍선 스티커, 매직 크래프트, 모자/가발, 방패, 변신 메달, 보석, 분양 메달, 불타래, 뷰티 쿠폰, 생활 도구, 석궁, 수리검, 스케치, 스태프, 신발, 실린더, 아틀라틀, 악기, 알반 훈련석, 액세서리, 양손 장비, 얼굴 장식, 에이도스, 에코스톤, 염색 앰플, 오브, 옷본, 원거리 소모품, 원드, 음식, 의자/사물, 인챈트 스크롤, 장갑, 제련/블랙스미스, 제스처, 주머니, 중갑옷, 책, 천옷, 천옷/방직, 체인 블레이드, 토템, 팔리아스 유물, 퍼퓸, 페이지, 포션, 피니 펫, 핀즈비즈, 한손 장비, 핸들, 허브, 활, 힐웬 공학".split(", ");
+  // 이름이 모두 같아서 표시 이름으로 나눠야 하는 분류
+  const BY_DISPLAY = ["옷본", "도면", "분양 메달", "변신 메달", "마기그래프", "마기그래프 도안", "스케치", "불타래"];
 
   // 조회할 재료와 일주일에 필요한 개수
   function names(D, C) {
@@ -14,43 +17,100 @@ window.COLLECT = (function () {
     return { need: C.needs(D, items.map(i => ({ item: i, qty: i.limit }))), direct: new Set(items.flatMap(i => Object.keys(i.mats))) };
   }
 
-  // 다시 받을 때가 된 재료를 오래된 것부터
+  // 다시 받을 때가 된 재료를 오래된 것부터. 같은 때 받았으면 교환 재료부터
   function due(D, C, old, now) {
     const { need, direct } = names(D, C), rec = old.items || {};
-    const wait = n => rec[n].p === null ? EVERY.none : direct.has(n) ? EVERY.direct : EVERY.sub;
-    return Object.keys(need).filter(n => !rec[n] || now - rec[n].t >= wait(n) - SLACK)
+    return Object.keys(need).filter(n => !rec[n] || now - rec[n].t >= (rec[n].p === null ? EVERY_NONE : EVERY))
       .sort((a, b) => (rec[a] ? rec[a].t : 0) - (rec[b] ? rec[b].t : 0) || direct.has(b) - direct.has(a));
   }
 
+  const usedOf = (old, now) => (old.calls || []).filter(c => now - c.t < DAY);
+  const unknown = e => e.code === "OPENAPI00003" || e.code === "OPENAPI00004"; // 넥슨이 모르는 이름
+  function price(C, list, need, now) {
+    const r = C.buyPrice(list, need);
+    return r ? { p: r.price, t: now, ...(r.enough ? {} : { few: true }) } : { p: null, t: now };
+  }
+  function start({ D, C, old, now }) {
+    const { need } = names(D, C), calls = usedOf(old, now), items = {};
+    Object.keys(need).forEach(n => { const r = (old.items || {})[n]; if (r && now - r.t < 30 * DAY) items[n] = r; });
+    return { need, calls, items, left: DAY_MAX - calls.reduce((s, c) => s + c.n, 0) };
+  }
+  const finish = (s, now, used, stop) => {
+    if (used) s.calls.push({ t: now, n: used });
+    return { source: "Data based on NEXON Open API", updated: now, items: s.items, calls: s.calls, stop };
+  };
+
   /*
-    old: 지난 결과, list(이름, 다음 쪽) -> { items, next }. 매물 목록은 저장하지 않고 계산한 가격만 남김
+    재료만 이름으로 하나씩 조회. list({ item_name }, 다음 쪽) -> { items, next }
     돌려주는 값: { items: { 이름: { p: 가격 또는 null, t: 받은 시각, few: 매물 부족 } }, calls, stop }
   */
   async function run({ D, C, old, now, list }) {
-    const { need } = names(D, C);
-    const calls = (old.calls || []).filter(c => now - c.t < 24 * HOUR), items = {};
-    Object.keys(need).forEach(n => { const r = (old.items || {})[n]; if (r && now - r.t < 30 * 24 * HOUR) items[n] = r; });
-    let left = DAY_MAX - calls.reduce((s, c) => s + c.n, 0), used = 0, stop = "";
+    const s = start({ D, C, old, now });
+    let used = 0, stop = "";
     for (const name of due(D, C, old, now)) {
       let all = [], next = null, page = 0;
       try {
         do {
-          if (used >= left) { stop = "LIMIT"; break; }
+          if (used >= s.left) { stop = "LIMIT"; break; }
           used++;
-          const r = await list(name, next);
+          const r = await list({ item_name: name }, next);
           all = all.concat(r.items.filter(i => i.item_name === name)); next = r.next;
         } while (next && ++page < 4);
-      } catch (e) {
-        // 넥슨이 모르는 이름은 매물 없음으로, 그 밖의 오류는 멈추고 지금까지 받은 것만 남김
-        if (e.code !== "OPENAPI00003" && e.code !== "OPENAPI00004") stop = e.code || "ERROR";
-      }
+      } catch (e) { if (!unknown(e)) stop = e.code || "ERROR"; }
       if (stop) break;
-      const r = C.buyPrice(all.map(i => ({ price: i.auction_price_per_unit, count: i.item_count })), need[name]);
-      items[name] = r ? { p: r.price, t: now, ...(r.enough ? {} : { few: true }) } : { p: null, t: now };
+      s.items[name] = price(C, all.map(i => ({ price: i.auction_price_per_unit, count: i.item_count })), s.need[name], now);
     }
-    if (used) calls.push({ t: now, n: used });
-    return { source: "Data based on NEXON Open API", updated: now, items, calls, stop };
+    return finish(s, now, used, stop);
   }
 
-  return { run, due, names };
+  // 목록에서 아이템을 나누는 이름. 인챈트 스크롤은 어떤 인챈트인지까지
+  function label(i) {
+    if (i.auction_item_category === "인챈트 스크롤") {
+      const o = (i.item_option || []).find(x => /인챈트 종류/.test(x.option_type || ""));
+      if (o && o.option_value) return `${i.item_name}: ${o.option_value}`;
+    }
+    return BY_DISPLAY.includes(i.auction_item_category) ? i.item_display_name || i.item_name : i.item_name;
+  }
+
+  // 하루에 남은 횟수로 경매장 전체를 받을 수 있는지 (지난번에 든 횟수에 여유를 더함)
+  const canScan = (old, market, now) => DAY_MAX - usedOf(old, now).reduce((s, c) => s + c.n, 0) >= ((market && market.pages) || 330) + 15;
+
+  /*
+    경매장 전체를 분류별로 받아 아이템별 최저가와 매물 수로 정리. 재료 시세도 함께 새로 계산함
+    끝까지 받지 못한 분류는 지난 자료를 그대로 둠
+    market: { updated, pages, cats: [{ name, t }], items: [[이름, 분류 번호, 최저가, 매물 수, 총 개수]] }
+  */
+  async function scan({ D, C, old, market, now, list }) {
+    const s = start({ D, C, old, now }), before = market || { cats: [], items: [] };
+    const cats = CATS.map(name => { const o = before.cats.find(c => c.name === name); return { name, t: o && now - o.t < 30 * DAY ? o.t : 0 }; });
+    const rows = [], mats = {};
+    let used = 0, stop = "";
+    for (let c = 0; c < CATS.length; c++) {
+      const got = new Map(), seen = {};
+      let next = null, done = false;
+      if (!stop) try {
+        do {
+          if (used >= s.left) { stop = "LIMIT"; break; }
+          used++;
+          const r = await list({ auction_item_category: CATS[c] }, next);
+          r.items.forEach(i => {
+            const k = label(i), g = got.get(k) || [k, c, Infinity, 0, 0];
+            g[2] = Math.min(g[2], i.auction_price_per_unit); g[3]++; g[4] += i.item_count; got.set(k, g);
+            if (i.item_name in s.need) (seen[i.item_name] = seen[i.item_name] || []).push({ price: i.auction_price_per_unit, count: i.item_count });
+          });
+          next = r.next; done = !next;
+        } while (next);
+      } catch (e) { if (unknown(e)) done = true; else stop = e.code || "ERROR"; }
+      if (done) {
+        cats[c].t = now; rows.push(...got.values());
+        Object.entries(seen).forEach(([n, l]) => { mats[n] = (mats[n] || []).concat(l); });
+      } else if (cats[c].t) rows.push(...before.items.filter(r => before.cats[r[1]].name === CATS[c]).map(r => [r[0], c, ...r.slice(2)]));
+    }
+    Object.keys(mats).forEach(n => { s.items[n] = price(C, mats[n], s.need[n], now); });
+    // 모든 분류를 끝까지 봤는데도 없던 재료는 매물 없음
+    if (!stop) Object.keys(s.need).filter(n => !mats[n]).forEach(n => { s.items[n] = { p: null, t: now }; });
+    return { prices: finish(s, now, used, stop), market: { source: "Data based on NEXON Open API", updated: now, pages: stop ? before.pages || 0 : used, cats, items: rows } };
+  }
+
+  return { run, scan, canScan, due, names, label, CATS, DAY_MAX };
 })();

@@ -1,5 +1,7 @@
 /*
-  [경매장 페이지] auction.html 의 검색, 거르기, 상세 정보 화면입니다.
+  [경매장 페이지] auction.html 의 화면입니다. 보기가 두 가지 있습니다.
+  - 둘러보기(browse): 깃허브가 모아 둔 아이템별 최저가. 키 없이 바로 나옴
+  - 매물 조회(live): 고른 아이템의 매물과 옵션을 넥슨에서 바로 받음. 키 필요
   넥슨과 주고받는 일은 auction.js 가 맡습니다. 즐겨찾기는 이 브라우저에만 저장합니다.
 */
 (function () {
@@ -14,39 +16,60 @@
   try { favs = JSON.parse(A.load(FAV) || "[]").filter(f => typeof f === "string"); } catch (e) { favs = []; }
   let found = [], list = [], cursors = [], word = "", shown = 50, picked = null, busy = false;
 
-  // ---------- 이름 추천: 글자를 입력했을 때만, 띄어쓰기와 상관없이 찾음 ----------
-  const known = new Set(DATA.posts.flatMap(p => CALC.itemsOf(DATA, p.id)).flatMap(i => Object.keys(i.mats)).concat(Object.keys(DATA.recipes), Object.values(DATA.recipes).flatMap(r => Object.keys(r.mats))));
-  let tips = [], at = -1;
-  function drawTips(open) {
-    const q = A.squash($("word").value);
-    tips = open && q ? [...new Set([...favs, ...known])].filter(n => A.squash(n).includes(q) && n !== $("word").value)
-      .sort((a, b) => A.squash(a).indexOf(q) - A.squash(b).indexOf(q) || a.length - b.length).slice(0, 7) : [];
-    at = -1;
-    $("tips").innerHTML = tips.map((n, i) => `<li id="tip${i}" role="option" aria-selected="false" data-tip="${i}">${esc(n)}</li>`).join("");
-    $("tips").hidden = !tips.length;
-    $("word").setAttribute("aria-expanded", !!tips.length);
-    $("word").removeAttribute("aria-activedescendant");
+  // ---------- 둘러보기 ----------
+  let market = null, ready = false, view = "browse", wanted = "", pick = null, more = 50, rows = [];
+  const when = t => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  const number = id => { const t = $(id).value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : null; };
+  function show(v) {
+    view = v;
+    $("browse").hidden = v !== "browse" || !market;
+    if (v === "browse") $("filters").hidden = true;
   }
-  $("word").addEventListener("input", e => { if (!e.isComposing || e.data) drawTips(true); });
-  $("word").addEventListener("blur", () => drawTips(false));
-  $("word").addEventListener("keydown", e => {
-    if (e.isComposing) return;
-    if (e.key === "Escape" && tips.length) { e.preventDefault(); return drawTips(false); }
-    if (e.key === "Enter" && at >= 0) { e.preventDefault(); return search(tips[at]); }
-    if (!tips.length || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
-    e.preventDefault();
-    at = (at + (e.key === "ArrowDown" ? 1 : at < 0 ? 0 : -1) + tips.length) % tips.length;
-    [...$("tips").children].forEach((li, i) => li.setAttribute("aria-selected", i === at));
-    $("word").setAttribute("aria-activedescendant", "tip" + at);
-  });
-  // 누르는 순간 입력칸이 닫히지 않게 막음
-  $("tips").addEventListener("mousedown", e => e.preventDefault());
-  $("tips").addEventListener("click", e => { const li = e.target.closest("[data-tip]"); if (li) search(tips[li.dataset.tip]); });
+  function drawBrowse() {
+    show("browse");
+    if (!market) {
+      say(ready ? "모아 둔 목록을 불러오지 못했어요. 이름을 입력하고 검색하면 바로 조회할 수 있어요." : "경매장 목록을 불러오는 중이에요.");
+      $("found").innerHTML = $("detail").innerHTML = ""; $("detail").classList.remove("open");
+      return;
+    }
+    const q = A.squash($("word").value), cat = $("cat").value, top = number("top");
+    const by = { many: (a, b) => b.n - a.n, low: (a, b) => a.min - b.min, high: (a, b) => b.min - a.min, name: (a, b) => a.name.localeCompare(b.name, "ko") }[$("order").value];
+    // 이름이 똑같은 아이템을 맨 앞에
+    rows = market.items.filter(i => (!q || i.key.includes(q)) && (!cat || i.cat === cat) && (top === null || i.min <= top)).sort((a, b) => (b.key === q) - (a.key === q) || by(a, b));
+    if (pick && !rows.includes(pick)) pick = null;
+    say(`${when(market.updated)} 기준, 아이템 ${fmt(rows.length)}종`);
+    $("found").innerHTML = rows.length ? `<table class="market"><thead><tr><th>아이템</th><th class="kind">분류</th><th class="num">최저가</th><th class="num cnt">매물</th><th class="num cnt sum">총 수량</th></tr></thead><tbody>
+      ${rows.slice(0, more).map((i, n) => `<tr data-item="${n}"${i === pick ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === pick}">${esc(i.name)}</button></td><td class="kind">${esc(i.cat)}</td><td class="num"><b>${fmt(i.min)}</b></td><td class="num cnt">${fmt(i.n)}</td><td class="num cnt sum">${fmt(i.count)}</td></tr>`).join("")}</tbody></table>${rows.length > more ? `<div class="buttons more"><button type="button" data-more="rows">더 보기 (${fmt(rows.length - more)}종)</button></div>` : ""}`
+      : `<p>조건에 맞는 아이템이 없어요.</p>${q ? `<p class="hint">최근에 올라온 아이템은 아직 없을 수 있어요.</p><button type="button" data-live="${esc($("word").value.trim())}">지금 매물 조회</button>` : ""}`;
+    drawItem();
+  }
+  function drawItem() {
+    const box = $("detail"), i = pick;
+    box.classList.toggle("open", !!i);
+    if (!i) { box.innerHTML = rows.length ? `<p class="hint">아이템을 선택하면 매물을 조회할 수 있어요.</p>` : ""; return; }
+    const fav = favs.includes(i.name), scroll = i.cat === "인챈트 스크롤"; // 넥슨 검색은 인챈트 이름으로 찾지 못함
+    box.innerHTML = `<div class="head"><h2>${esc(i.name)}</h2><button type="button" class="text" data-close="1" aria-label="상세 닫기">${cross}</button></div>
+      <p class="price">${fmt(i.min)}골드</p><p class="hint">${esc(i.cat)}, 매물 ${fmt(i.n)}건, 총 ${fmt(i.count)}개<br>${when(i.t)} 기준</p>
+      <div class="buttons more">${scroll ? "" : `<button type="button" class="main" data-live="${esc(i.name)}">지금 매물 조회</button>`}<button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div>
+      ${scroll ? "" : `<p class="hint">매물 조회에서는 옵션과 색상까지 볼 수 있어요.${A.hasKey() ? "" : " 넥슨 API 키가 필요해요."}</p>`}`;
+  }
+  async function loadMarket() {
+    const m = await A.market();
+    ready = true;
+    if (m) {
+      market = { updated: Math.max(...m.cats.map(c => c.t)), items: m.items.map(([name, c, min, n, count]) => ({ name, key: A.squash(name), cat: m.cats[c].name, t: m.cats[c].t, min, n, count })) };
+      const n = new Map();
+      market.items.forEach(i => n.set(i.cat, (n.get(i.cat) || 0) + 1));
+      $("cat").innerHTML = `<option value="">전체 (${fmt(market.items.length)})</option>` + [...n].sort((a, b) => a[0].localeCompare(b[0], "ko")).map(([k, c]) => `<option value="${esc(k)}">${esc(k)} (${fmt(c)})</option>`).join("");
+    }
+    drawFavs();
+    if (view === "browse") drawBrowse();
+  }
 
   function keyBox(open) {
     const has = A.hasKey();
-    // 키가 있으면 숨김. 맨 아래 "API 키 설정"을 누르거나 키가 틀렸을 때만 보임
-    $("keyBox").innerHTML = has && !open ? "" : `<div class="keybox"><h2>넥슨 API 키 ${has ? "설정" : "등록"}</h2>
+    // 매물을 조회하는데 키가 없거나 틀렸을 때, 맨 아래 "API 키 설정"을 눌렀을 때만 보임
+    $("keyBox").innerHTML = !open ? "" : `<div class="keybox"><h2>넥슨 API 키 ${has ? "설정" : "등록"}</h2>
         <ol><li><a href="https://openapi.nexon.com/ko/" target="_blank" rel="noopener">NEXON Open API</a>에 로그인</li>
         <li>내 애플리케이션 &gt; 애플리케이션 등록 (게임: 마비노기, 타입: 개발 단계)</li>
         <li>발급된 API Key를 아래에 붙여 넣기</li></ol>
@@ -68,12 +91,14 @@
   }
   const clock = t => new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
+  // 즐겨찾기 옆에 보여 줄 최저가
+  const lowest = f => { const i = market && market.items.find(x => x.key === A.squash(f)); return i ? ` <b>${fmt(i.min)}</b>` : ""; };
   function drawFavs() {
     $("favs").innerHTML = (favs.length ? `<span class="hint">즐겨찾기</span>` : "")
-      + favs.map(f => `<span class="fav"><button type="button" data-word="${esc(f)}">${esc(f)}</button><button type="button" data-unfav="${esc(f)}" aria-label="${esc(f)} 즐겨찾기 삭제">${cross}</button></span>`).join("")
-      + (word && !favs.includes(word) ? `<button type="button" class="text" data-fav="${esc(word)}">"${esc(word)}" 즐겨찾기 추가</button>` : "");
-    const past = [...recent.keys()].filter(w => !favs.includes(w)).reverse();
-    $("recent").innerHTML = past.length > 1 || past.some(w => w !== word) ? `<span class="hint">최근 검색</span>` + past.map(w => `<button type="button" class="seg" data-word="${esc(w)}" aria-pressed="${w === word}">${esc(w)}</button>`).join("") : "";
+      + favs.map(f => `<span class="fav"><button type="button" data-word="${esc(f)}">${esc(f)}${lowest(f)}</button><button type="button" data-unfav="${esc(f)}" aria-label="${esc(f)} 즐겨찾기 삭제">${cross}</button></span>`).join("")
+;
+    const past = [...recent.keys()].reverse();
+    $("recent").innerHTML = past.length ? `<span class="hint">최근 조회</span>` + past.map(w => `<button type="button" class="seg" data-live="${esc(w)}" aria-pressed="${view === "live" && w === word}">${esc(w)}</button>`).join("") : "";
   }
 
   function left(iso) {
@@ -123,8 +148,9 @@
     if (busy) return;
     if (!words.length) return say("아이템 이름을 입력해 주세요.", true);
     if (words.length > 10) return say("단어는 10개까지 입력할 수 있어요.", true);
+    if (!A.hasKey()) { wanted = text; say("매물 조회에는 넥슨 API 키가 필요해요. 한 번 저장하면 이 브라우저에서 계속 쓸 수 있어요.", true); keyBox(true); $("keyBox").scrollIntoView({ block: "center" }); $("keyInput").focus({ preventScroll: true }); return; }
     busy = true;
-    drawTips(false);
+    show("live");
     if (!more) { word = text.trim(); found = []; cursors = []; picked = null; shown = 50; $("word").value = word; $("max").value = $("option").value = ""; $("kind").innerHTML = $("name").innerHTML = ""; drawFavs(); draw(); }
     const kept = recent.get(word), reuse = !more && !again && fresh(word);
     if (!reuse) say("조회 중");
@@ -148,7 +174,6 @@
     cursors = rest;
     if (!reuse && !error) remember(good);
     drawFavs();
-    found.forEach(i => known.add(i.item_name));
     // 이름이 똑같은 아이템이 있으면 그것부터 보여 줌
     const same = found.find(i => A.squash(i.item_name) === A.squash(word));
     options("name", "item_name", more ? $("name").value : same ? same.item_name : "");
@@ -158,6 +183,7 @@
       keyBox();
       say(found.length ? `${clock(recent.get(word).t)} 조회, 매물 ${fmt(found.length)}건${cursors.length ? "까지 조회했어요. 더 저렴한 매물이 뒤에 있을 수 있어요." : ""}` : `"${word}" 매물이 없어요.`);
       if (reuse) $("searchMsg").insertAdjacentHTML("beforeend", ` <button type="button" class="text" data-again="1">다시 조회</button>`);
+      if (market) $("searchMsg").insertAdjacentHTML("beforeend", ` <button type="button" class="text" data-back="1">목록으로 돌아가기</button>`);
     }
     busy = false;
     draw();
@@ -165,13 +191,20 @@
 
   document.addEventListener("submit", e => {
     e.preventDefault();
-    if (e.target.id === "searchForm") return search($("word").value);
+    if (e.target.id === "searchForm") { if (!market) return search($("word").value); more = 50; return drawBrowse(); }
     const key = $("keyInput").value.trim();
     if (!/^[\x21-\x7e]{10,}$/.test(key)) return say("API 키 형식이 올바르지 않아요. 다시 복사해 주세요.", true);
     if (!A.store(A.KEY, key)) return say("이 브라우저에서는 키를 저장할 수 없어요.", true);
     keyBox(); say("API 키를 저장했어요.");
+    if (wanted) { const w = wanted; wanted = ""; search(w); }
   });
   document.addEventListener("click", e => {
+    const item = e.target.closest("[data-item]");
+    if (item) {
+      pick = rows[item.dataset.item];
+      document.querySelectorAll("[data-item]").forEach(r => { r.classList.toggle("on", r === item); r.querySelector("button").setAttribute("aria-pressed", r === item); });
+      return drawItem();
+    }
     const row = e.target.closest("[data-row]");
     if (row) {
       picked = list[row.dataset.row];
@@ -182,18 +215,25 @@
     const b = e.target.closest("button");
     if (!b) return;
     const d = b.dataset;
-    if (d.close) { picked = null; document.querySelectorAll("tr.on").forEach(r => r.classList.remove("on")); drawDetail(); }
+    if (d.close) { picked = pick = null; document.querySelectorAll("tr.on").forEach(r => r.classList.remove("on")); if (view === "live") drawDetail(); else drawItem(); }
     if (d.key === "open") { keyBox(true); $("keyBox").scrollIntoView({ block: "center" }); $("keyInput").focus({ preventScroll: true }); }
     if (d.key === "close") keyBox();
     if (d.key === "clear") { A.store(A.KEY, null); keyBox(); say("API 키를 삭제했어요."); }
-    if (d.word) search(d.word);
+    if (d.word) { $("word").value = d.word; more = 50; $("cat").value = ""; $("top").value = ""; if (market) { drawBrowse(); pick = rows.find(r => r.key === A.squash(d.word)) || null; drawBrowse(); } else search(d.word); }
+    if (d.live) search(d.live);
+    if (d.back) { drawBrowse(); drawFavs(); }
     if (d.again) search(word, false, true);
     if (d.fav) favs.push(d.fav);
     if (d.unfav) favs = favs.filter(f => f !== d.unfav);
-    if (d.fav || d.unfav) { A.store(FAV, JSON.stringify(favs)); drawFavs(); }
+    if (d.fav || d.unfav) { A.store(FAV, JSON.stringify(favs)); drawFavs(); if (view === "browse" && market) drawItem(); }
+    if (d.more === "rows") { more += 50; drawBrowse(); }
     if (d.more === "show") { shown += 50; draw(); }
     if (d.more === "load") search(word, true);
   });
+  // 이름을 입력하면 바로 목록이 걸러짐. 한글을 조합하는 중에도 따라감
+  const refilter = () => { if (!market) return; more = 50; drawBrowse(); };
+  $("word").addEventListener("input", refilter);
+  $("browse").addEventListener("input", refilter);
   $("filters").addEventListener("input", () => { shown = 50; draw(); });
 
   SCENE.place("pera");
@@ -201,5 +241,5 @@
   let snow = null;
   try { snow = JSON.parse(A.load("mabi-trade-v1")).top.snow; } catch (e) { snow = null; }
   SCENE.weather(SCENE.snowing(snow));
-  keyBox(); drawFavs();
+  drawFavs(); drawBrowse(); loadMarket();
 })();

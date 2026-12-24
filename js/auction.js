@@ -52,14 +52,15 @@ window.AUCTION = (function () {
     return all;
   }
 
-  // 깃허브가 3~6시간마다 모아 둔 재료 시세. 키가 없어도 받을 수 있음 (tools/collect.mjs)
-  const SHARED = "https://raw.githubusercontent.com/jelly-happy-lab/mabinogi-trade/prices/prices.json";
-  async function shared() {
+  // 깃허브가 하루 네 번 모아 둔 시세. 키가 없어도 받을 수 있음 (tools/collect.mjs)
+  async function saved(file) {
     try {
-      const r = await fetch(SHARED, { cache: "no-cache" });
-      return r.ok ? (await r.json()).items || {} : {};
-    } catch (e) { return {}; }
+      const r = await fetch("https://raw.githubusercontent.com/jelly-happy-lab/mabinogi-trade/prices/" + file, { cache: "no-cache" });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
   }
+  const shared = async () => ((await saved("prices.json")) || {}).items || {}; // 재료 시세
+  const market = () => saved("market.json"); // 경매장 전체: 아이템별 최저가와 매물 수
 
   // 옵션 한 줄을 읽기 쉬운 글자로
   const optionValue = o => [[o.option_value, o.option_value2].filter(v => v !== null && v !== undefined && v !== "").join(" ~ "), o.option_desc].filter(Boolean).join(" ");
@@ -96,5 +97,5 @@ window.AUCTION = (function () {
       .sort((a, b) => sort(a) - sort(b));
   }
 
-  return { call, exact, shared, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
+  return { call, exact, shared, market, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
 })();

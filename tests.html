@@ -95,22 +95,40 @@ check("매물이 없으면 모름", C.buyPrice([], 3), null);
 
 // 시세 모으기: 가짜 매물로 확인
 (async () => {
-  const now = Date.parse("2026-12-25T12:00:00+09:00"), H = 36e5, asked = [];
-  const list = async (name, next) => { asked.push(name); return name === "은괴" ? { items: [], next: null } : { items: [{ item_name: name, auction_price_per_unit: 100, item_count: 1e6 }, { item_name: name + " 상자", auction_price_per_unit: 1, item_count: 1e6 }], next: null }; };
+  const now = Date.parse("2026-12-25T14:17:00+09:00"), H = 36e5, asked = [];
+  const mk1 = (n, price, count, more) => ({ item_name: n, item_display_name: n, auction_price_per_unit: price, item_count: count, ...more });
+  const list = async q => { const n = q.item_name; asked.push(n); return { items: n === "은괴" ? [] : [mk1(n, 100, 1e6), mk1(n + " 상자", 1, 1e6)], next: null }; };
   const go = (old, at, f) => COLLECT.run({ D, C, old, now: at, list: f || list });
   const one = await go({}, now), total1 = asked.length;
   check("처음에는 모든 재료를 한 번씩 조회", [total1, one.calls[0].n], [Object.keys(COLLECT.names(D, C).need).length, total1]);
   check("이름이 다른 매물은 빼고, 매물이 없으면 모름", [one.items["은판"].p, one.items["은괴"].p], [100, null]);
-  asked.length = 0; const two = await go(one, now + 3 * H);
-  check("3시간 뒤에는 교환 재료만 다시 조회", [asked.includes("은판"), asked.includes("거미줄"), asked.includes("은괴"), asked.includes("나무장작")], [true, false, false, false]);
-  const lim = await go({ calls: [{ t: now - H, n: 895 }] }, now);
-  check("하루 900번에서 멈춤", [lim.calls.reduce((s, c) => s + c.n, 0), lim.stop], [900, "LIMIT"]);
+  asked.length = 0; await go(one, now + 3 * H);
+  check("3시간 뒤에는 매물이 없던 재료만 빼고 다시 조회", [asked.includes("은판"), asked.includes("나무장작"), asked.includes("은괴")], [true, true, false]);
+  const lim = await go({ calls: [{ t: now - H, n: COLLECT.DAY_MAX - 5 }] }, now);
+  check("하루 한도에서 멈춤", [lim.calls.reduce((s, c) => s + c.n, 0), lim.stop], [COLLECT.DAY_MAX, "LIMIT"]);
   const err = await go(one, now + 7 * H, async () => { throw Object.assign(new Error(), { code: "OPENAPI00007" }); });
   check("오류가 나면 지난 시세를 지킴", [err.items["은판"].p, err.stop], [100, "OPENAPI00007"]);
-  let sum = 0, st = {};
-  for (let h = 0; h < 24; h++) { st = await go(st, now + h * H); sum = st.calls.reduce((s, c) => s + c.n, 0); }
-  check("매시간 실행해도 하루 조회가 900번 이하", sum <= 900, true);
-  window.dayCalls = sum;
+
+  // 경매장 전체: 검은 두 쪽, 제련에는 재료, 인챈트 스크롤은 종류별
+  const shop = { "검": [[mk1("롱 소드", 900, 1), mk1("롱 소드", 700, 1)], [mk1("롱 소드", 800, 1), mk1("단검", 50, 1)]], "제련/블랙스미스": [[mk1("은판", 100, 1), mk1("은판", 300, 1e6)]],
+    "인챈트 스크롤": [["곤란의", "폭스"].map(v => mk1("인챈트 스크롤", 10, 1, { item_option: [{ option_type: "인챈트 종류", option_value: v }] }))] };
+  const byCat = async (q, next) => { const c = q.auction_item_category, p = next || 0, all = shop[c] || [[]]; return { items: all[p].map(i => ({ ...i, auction_item_category: c })), next: p + 1 < all.length ? p + 1 : null }; };
+  const sc = await COLLECT.scan({ D, C, old: {}, market: null, now, list: byCat }), row = n => (sc.market.items.find(r => r[0] === n) || []).slice(2);
+  check("전체: 아이템별 최저가, 매물 수, 총 개수", [row("롱 소드"), row("단검"), row("인챈트 스크롤: 폭스")], [[700, 3, 3], [50, 1, 1], [10, 1, 1]]);
+  check("전체를 받으면 재료 시세도 계산: 은판 100 하나와 300 열다섯의 평균", [sc.prices.items["은판"].p, sc.prices.items["은괴"].p, sc.market.pages], [288, null, COLLECT.CATS.length + 1]);
+  const cut = await COLLECT.scan({ D, C, old: {}, market: sc.market, now: now + H, list: async (q, n) => { if (q.auction_item_category === "검" && n) throw Object.assign(new Error(), { code: "NETWORK" }); return byCat(q, n); } });
+  check("중간에 끊기면 그 분류부터는 지난 자료를 씀", [cut.market.items.find(r => r[0] === "롱 소드")[2], cut.market.cats.find(c => c.name === "검").t === now, cut.market.cats.find(c => c.name === "개조석").t === now + H, cut.market.items.length === sc.market.items.length], [700, true, true, true]);
+  check("횟수가 모자라면 전체를 받지 않음", [COLLECT.canScan({ calls: [{ t: now, n: 700 }] }, { pages: 320 }, now), COLLECT.canScan({ calls: [] }, { pages: 320 }, now)], [false, true]);
+  // 하루 네 번 (재료, 전체, 전체, 재료)을 사흘 돌려 봄. 전체는 325번 드는 것으로 봄
+  let st = {}, most = 0, scans = 0;
+  for (let d = 0; d < 3; d++) for (const [h, all] of [[0, 0], [3, 1], [8, 1], [11, 0]]) {
+    const at = now + d * 24 * H + h * H;
+    if (all && COLLECT.canScan(st, { pages: 325 }, at)) { scans++; st = { items: Object.fromEntries(Object.entries(st.items).map(([n, r]) => [n, { ...r, t: at }])), calls: st.calls.filter(c => at - c.t < 24 * H).concat({ t: at, n: 325 }) }; }
+    else st = await go(st, at);
+    most = Math.max(most, st.calls.reduce((s, c) => s + c.n, 0));
+  }
+  check("하루 네 번 돌려도 한도 안에서 전체를 매일 두 번 받음", [most <= COLLECT.DAY_MAX, scans], [true, 6]);
+  window.dayCalls = most;
 total.textContent = bad ? "실패 " + bad + "개, 통과 " + ok + "개" : "모두 통과 (" + ok + "개)";
 })();
 </script></body></html>

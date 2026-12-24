@@ -2,34 +2,41 @@
 import fs from "node:fs";
 import vm from "node:vm";
 
-const key = (process.env.NEXON_API_KEY || "").trim(), file = process.argv[2];
+const key = (process.env.NEXON_API_KEY || "").trim(), dir = process.argv[2];
 if (!key) { console.log("NEXON_API_KEY 가 없어서 시세를 받지 않았습니다."); process.exit(0); }
 
 globalThis.window = globalThis;
 for (const f of ["../js/data.js", "../js/calc.js", "./collect-core.js"]) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), "utf8"));
 
-let old = {};
-try { old = JSON.parse(fs.readFileSync(file, "utf8")); } catch { console.log("지난 시세가 없어서 처음부터 받습니다."); }
+const read = name => { try { return JSON.parse(fs.readFileSync(`${dir}/${name}`, "utf8")); } catch { return null; } };
+const write = (name, v) => fs.writeFileSync(`${dir}/${name}`, JSON.stringify(v));
+const old = read("prices.json") || {}, market = read("market.json"), now = Date.now();
 
 let last = 0;
-async function list(name, cursor) {
+async function list(query, cursor) {
   // 1초에 5번을 넘지 않게 간격을 둠
   const gap = last + 260 - Date.now();
   if (gap > 0) await new Promise(r => setTimeout(r, gap));
   last = Date.now();
-  const q = new URLSearchParams(cursor ? { item_name: name, cursor } : { item_name: name });
   let res, body;
   try {
-    res = await fetch("https://open.api.nexon.com/mabinogi/v1/auction/list?" + q, { headers: { "x-nxopen-api-key": key }, signal: AbortSignal.timeout(15000) });
+    res = await fetch("https://open.api.nexon.com/mabinogi/v1/auction/list?" + new URLSearchParams(cursor ? { ...query, cursor } : query), { headers: { "x-nxopen-api-key": key }, signal: AbortSignal.timeout(20000) });
     body = await res.json();
   } catch { throw Object.assign(new Error("연결 실패"), { code: "NETWORK" }); }
   if (!res.ok) throw Object.assign(new Error("조회 실패"), { code: body?.error?.name || "HTTP" + res.status });
   return { items: body.auction_item || [], next: body.next_cursor || null };
 }
 
-const out = await COLLECT.run({ D: DATA, C: CALC, old, now: Date.now(), list });
-const { stop, ...save } = out, all = Object.values(save.items);
-fs.writeFileSync(file, JSON.stringify(save));
-console.log(`시세 ${all.filter(r => r.p !== null).length}종, 매물 없음 ${all.filter(r => r.p === null).length}종, 최근 24시간 조회 ${save.calls.reduce((s, c) => s + c.n, 0)}번${stop ? ", 멈춘 이유 " + stop : ""}`);
+// 전체를 받을 시각이거나 아직 목록이 없으면 전체, 아니면 재료만. 횟수가 모자라면 재료만 받음
+const all = (process.env.MODE === "all" || !market) && COLLECT.canScan(old, market, now), job = { D: DATA, C: CALC, old, now, list };
+let prices;
+if (all) {
+  const r = await COLLECT.scan({ ...job, market });
+  prices = r.prices; write("market.json", r.market);
+  console.log(`경매장 전체: 아이템 ${r.market.items.length}종, 이번에 받은 분류 ${r.market.cats.filter(c => c.t === now).length}개`);
+} else prices = await COLLECT.run(job);
+const { stop, ...save } = prices, rec = Object.values(save.items);
+write("prices.json", save);
+console.log(`재료 시세 ${rec.filter(r => r.p !== null).length}종, 매물 없음 ${rec.filter(r => r.p === null).length}종, 최근 24시간 조회 ${save.calls.reduce((s, c) => s + c.n, 0)}번${stop ? ", 멈춘 이유 " + stop : ""}`);
 // 키가 틀렸을 때는 실패로 표시해서 알 수 있게 함
 if (["OPENAPI00002", "OPENAPI00005"].includes(stop)) process.exit(1);
