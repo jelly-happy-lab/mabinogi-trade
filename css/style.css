@@ -81,7 +81,7 @@ nav a[aria-current] { background: #ffffffa6; font-weight: 700; }
 #strip { position: sticky; top: 0; z-index: 3; background: var(--ground); border-bottom: 1px solid var(--line); }
 .winter #strip { background: #fffaf7; }
 #strip > .in:first-child { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding-block: 8px; }
-#numbers { display: flex; flex-wrap: wrap; gap: 2px 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#numbers { display: flex; flex-wrap: wrap; gap: 2px 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #numbers span:first-child { font-weight: 800; }
 #money .bad, #numbers .bad { color: var(--bad); font-weight: 800; }
 #errors:not(:empty) { padding-block: 0 9px; color: var(--bad); font-weight: 700; }
@@ -160,6 +160,8 @@ button:disabled { opacity: .45; cursor: default; }
 .tick { display: inline-flex; gap: 9px; align-items: center; cursor: pointer; }
 .pic { flex: none; width: 36px; height: 36px; margin-block: -7px; } .pic:not(:empty) { padding: 3px; border-radius: 10px; background: #f6f0f9; }
 .prep .name small { margin-left: 79px; } .ready .pic { opacity: .5; }
+.withpic { position: relative; } td.withpic { padding-left: 46px; min-height: 36px; } .withpic .pic { position: absolute; left: 0; top: 13px; margin: -7px 0 0; }
+.name .mats { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 2px; } .mats span { display: inline-flex; align-items: center; gap: 4px; } .mats i { width: 22px; height: 22px; }
 .prep select { min-height: 36px; margin-block: -7px 10px; } td small button.text { min-height: 24px; padding: 0 2px; }
 .ready td { color: var(--soft); } .ready .tick span { text-decoration: line-through; }
 .picks { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 10px 0; }
@@ -212,7 +214,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
   /* 표: 이름 한 줄, 그 아래 숫자 세 칸씩 */
   main table:not(.market), main table:not(.market) tbody { display: block; } main table:not(.market) thead { display: none; }
   main table:not(.market) tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
-  main table:not(.market) td { width: auto; padding: 0 !important; border: 0; text-align: left; } main table:not(.market) .name { grid-column: 1 / -1; }
+  main table:not(.market) td { width: auto; padding: 0 !important; border: 0; text-align: left; } main table:not(.market) .name { grid-column: 1 / -1; } main table:not(.market) td.withpic { padding-left: 46px !important; min-height: 38px; } .withpic .pic { top: 7px; }
   main table:not(.market) td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 400; color: var(--soft); }
   main table:not(.market) td input:not([type=checkbox]) { width: 100%; margin: 0; } .prep td.wide { grid-column: 1 / -1; } .prep select { margin-block: 0 4px; }
   main table:not(.market) tr.group { display: block; position: sticky; top: var(--top, 0px); z-index: 1; padding: 0; border: 0; background: #fff; }
