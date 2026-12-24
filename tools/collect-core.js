@@ -91,6 +91,13 @@ window.COLLECT = (function () {
     return out;
   }
 
+  // 염색 앰플 한 개의 색. AUCTION(js/auction.js)의 색상 읽기를 함께 씀
+  const DYE = "염색 앰플";
+  function dyeOf(i) {
+    const c = AUCTION.colorsOf(i)[0];
+    return c ? AUCTION.hexOf(c).slice(1) : "";
+  }
+
   // 하루에 남은 횟수로 경매장 전체를 받을 수 있는지 (지난번에 든 횟수에 여유를 더함)
   const canScan = (old, market, now) => DAY_MAX - usedOf(old, now).reduce((s, c) => s + c.n, 0) >= ((market && market.pages) || 330) + 15;
 
@@ -99,11 +106,13 @@ window.COLLECT = (function () {
     끝까지 받지 못한 분류는 지난 자료를 그대로 둠
     market: { updated, pages, cats: [{ name, t }], items: [[이름, 분류 번호, 최저가, 매물 수, 총 개수]] }
     equip: { cats: [{ name, t }], names: [장비 이름], opts: ["세공:이름" 또는 "접두:이름 (랭크)"], rows: [[이름 번호, 분류 번호, 옵션 번호, 레벨, 최저가, 매물 수]] }
+    dye: { t, names: [이름], rows: [[이름 번호, 색상 코드, 최저가, 매물 수]], other: [색을 읽지 못한 옵션 예시] }
     only: 이 분류만 받고 나머지는 지난 자료를 둠
   */
-  async function scan({ D, C, old, market, equip, now, list, only }) {
+  async function scan({ D, C, old, market, equip, dye, now, list, only }) {
     const s = start({ D, C, old, now }), before = market || { cats: [], items: [] };
     const cats = CATS.map(name => { const o = before.cats.find(c => c.name === name); return { name, t: o && now - o.t < 30 * DAY ? o.t : 0 }; });
+    let dyes = dye || { t: 0, names: [], rows: [], other: [] };
     const rows = [], mats = {}, gear = new Map(), had = equip || { cats: [], names: [], opts: [], rows: [] };
     const gearCats = EQUIP.map(name => { const o = had.cats.find(c => c.name === name); return { name, t: o && now - o.t < 30 * DAY ? o.t : 0 }; });
     const keep = (name, cat, opt, level, min, n) => {
@@ -112,7 +121,7 @@ window.COLLECT = (function () {
     };
     let used = 0, stop = "";
     for (let c = 0; c < CATS.length; c++) {
-      const got = new Map(), seen = {}, found = [], e = EQUIP.indexOf(CATS[c]);
+      const got = new Map(), seen = {}, found = [], e = EQUIP.indexOf(CATS[c]), tint = new Map(), other = new Set();
       let next = null, done = false;
       if (!stop && (!only || only.includes(CATS[c]))) try {
         do {
@@ -123,6 +132,11 @@ window.COLLECT = (function () {
             const k = label(i), g = got.get(k) || [k, c, Infinity, 0, 0];
             g[2] = Math.min(g[2], i.auction_price_per_unit); g[3]++; g[4] += i.item_count; got.set(k, g);
             if (e >= 0) new Map(optionsOf(i).map(o => [o.join("|"), o])).forEach(([opt, level]) => found.push([i.item_name, e, opt, level, i.auction_price_per_unit, 1]));
+            if (CATS[c] === DYE) {
+              const hex = dyeOf(i), k2 = i.item_name + "|" + hex, d = tint.get(k2) || [i.item_name, hex, Infinity, 0];
+              if (hex) { d[2] = Math.min(d[2], i.auction_price_per_unit); d[3]++; tint.set(k2, d); }
+              else if (other.size < 8) (i.item_option || []).forEach(o => other.add([o.option_type, o.option_sub_type, o.option_value].filter(Boolean).join(" ").slice(0, 60)));
+            }
             if (i.item_name in s.need) (seen[i.item_name] = seen[i.item_name] || []).push({ price: i.auction_price_per_unit, count: i.item_count });
           });
           next = r.next; done = !next;
@@ -131,6 +145,10 @@ window.COLLECT = (function () {
       if (done) {
         cats[c].t = now; rows.push(...got.values());
         if (e >= 0) { gearCats[e].t = now; found.forEach(f => keep(...f)); }
+        if (CATS[c] === DYE) {
+          const names = [...new Set([...tint.values()].map(d => d[0]))];
+          dyes = { source: "Data based on NEXON Open API", updated: now, t: now, names, rows: [...tint.values()].map(d => [names.indexOf(d[0]), ...d.slice(1)]), other: [...other].slice(0, 8) };
+        }
         Object.entries(seen).forEach(([n, l]) => { mats[n] = (mats[n] || []).concat(l); });
       } else if (cats[c].t) rows.push(...before.items.filter(r => before.cats[r[1]].name === CATS[c]).map(r => [r[0], c, ...r.slice(2)]));
       if (!done && e >= 0 && gearCats[e].t) had.rows.filter(r => had.cats[r[1]].name === CATS[c]).forEach(r => keep(had.names[r[0]], e, had.opts[r[2]], r[3], r[4], r[5]));
@@ -138,7 +156,7 @@ window.COLLECT = (function () {
     Object.keys(mats).forEach(n => { s.items[n] = price(C, mats[n], s.need[n], now); });
     // 모든 분류를 끝까지 봤는데도 없던 재료는 매물 없음
     if (!stop && !only) Object.keys(s.need).filter(n => !mats[n]).forEach(n => { s.items[n] = { p: null, t: now }; });
-    return { prices: finish(s, now, used, stop), market: { source: "Data based on NEXON Open API", updated: now, pages: stop || only ? before.pages || 0 : used, cats, items: rows }, equip: pack() };
+    return { prices: finish(s, now, used, stop), market: { source: "Data based on NEXON Open API", updated: now, pages: stop || only ? before.pages || 0 : used, cats, items: rows }, equip: pack(), dye: dyes };
     // 같은 글자를 되풀이하지 않게 번호로 바꿈
     function pack() {
       const names = [], opts = [], id = (list, map, v) => { if (!map.has(v)) { map.set(v, list.length); list.push(v); } return map.get(v); }, a = new Map(), b = new Map();
@@ -147,5 +165,5 @@ window.COLLECT = (function () {
     }
   }
 
-  return { run, scan, canScan, due, names, label, optionsOf, CATS, EQUIP, EQUIP_SMALL, DAY_MAX };
+  return { run, scan, canScan, due, names, label, optionsOf, CATS, EQUIP, EQUIP_SMALL, DYE, DAY_MAX };
 })();

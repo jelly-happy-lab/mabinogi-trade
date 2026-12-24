@@ -160,7 +160,7 @@ button:disabled { opacity: .45; cursor: default; }
 .tick { display: inline-flex; gap: 9px; align-items: center; cursor: pointer; }
 .pic { flex: none; width: 36px; height: 36px; margin-block: -7px; } .pic:not(:empty) { padding: 3px; border-radius: 10px; background: #f6f0f9; }
 .prep .name small { margin-left: 79px; } .ready .pic { opacity: .5; }
-.withpic { position: relative; } td.withpic { padding-left: 46px; min-height: 36px; } .withpic .pic { position: absolute; left: 0; top: 13px; margin: -7px 0 0; }
+.withpic { position: relative; } td.withpic { padding-left: 46px; min-height: 36px; } td.withpic.big { padding-left: 58px; } .big .pic { width: 48px; height: 48px; } .withpic .pic { position: absolute; left: 0; top: 13px; margin: -7px 0 0; }
 .name .mats { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 2px; } .mats span { display: inline-flex; align-items: center; gap: 4px; } .mats i { width: 22px; height: 22px; }
 .prep select { min-height: 36px; margin-block: -7px 10px; } td small button.text { min-height: 24px; padding: 0 2px; }
 .ready td { color: var(--soft); } .ready .tick span { text-decoration: line-through; }
@@ -174,7 +174,9 @@ a { color: inherit; }
 .search { display: flex; gap: 8px; max-width: 560px; margin: 10px 0; }
 .keybox { background: #f8f4fa; border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; }
 .keybox ol { margin: 8px 0; padding-left: 20px; }
-.fav { display: inline-flex; } .fav button:first-child { border-radius: 12px 0 0 12px; padding-right: 6px; } .fav button:last-child { border-radius: 0 12px 12px 0; padding-inline: 8px 12px; }
+/* 즐겨찾기: 이름과 지우기가 한 덩어리로 보이고, 지우기는 누를 때만 진해짐 */
+.fav { display: inline-flex; border-radius: 12px; background: #f5eef8; } .fav:hover { background: #eadcf0; }
+.fav button, .fav button:hover { background: none; } .fav button:first-child { padding-right: 4px; } .fav button:last-child { padding-inline: 6px 12px; opacity: .55; } .fav button:last-child:hover { opacity: 1; }
 #searchMsg, #marketMsg { margin: 10px 0; } #searchMsg:empty, #marketMsg:empty { margin: 0; }
 .fav svg { vertical-align: -1px; }
 #favs { align-items: center; margin-top: 18px; } #favs .hint, #recent .hint { margin: 0; } #recent { align-items: center; } #recent:not(:empty) { margin-top: 8px; }
@@ -182,7 +184,7 @@ a { color: inherit; }
 /* 열 너비를 고정해서 내용이 바뀌어도 칸이 움직이지 않음 */
 .market-area { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; margin-top: 18px; }
 .market .num { width: 130px; } .market .cnt { width: 70px; } .market .end { width: 110px; } .market .kind { width: 150px; color: var(--soft); }
-.market .optcol { width: 230px; } .market .under { display: none; } #hot:empty { margin: 0; } #groups { margin: 8px 0 12px; }
+.market .optcol { width: 230px; } .market .under { display: none; } #hot:empty { margin: 0; } #modes { margin-bottom: 12px; } #groups { margin: -4px 0 12px; }
 input[type=search]::-webkit-search-cancel-button { display: none; }
 .market tr[data-row] { cursor: pointer; } .market tr[data-row]:hover { background: #fbf8fc; } .market tr.on { background: #f5eef8; }
 .market td { padding-block: 8px; vertical-align: middle; } .market td:first-child { padding-left: 8px; }
@@ -193,6 +195,8 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 #detail ul { list-style: none; margin: 0; padding: 0; }
 #detail li { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
 #detail li span { color: var(--soft); flex: none; } #detail li b { font-weight: 600; }
+.chip.large { width: 26px; height: 26px; border-radius: 8px; vertical-align: -8px; margin-right: 9px; } .pickrow .chip:not(.large) { margin-right: 3px; } .pickrow .chip:last-of-type { margin-right: 8px; }
+.tint { display: flex; gap: 6px; } .tint input[type=color] { flex: none; width: 48px; padding: 4px; cursor: pointer; } .market .optcol small { display: block; font-size: 12px; color: var(--soft); }
 .price { font: 400 24px Jua, sans-serif; }
 .chip { display: inline-block; width: 18px; height: 18px; border-radius: 5px; border: 1px solid #43285f55; vertical-align: -4px; margin-right: 7px; }
 
@@ -214,7 +218,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
   /* 표: 이름 한 줄, 그 아래 숫자 세 칸씩 */
   main table:not(.market), main table:not(.market) tbody { display: block; } main table:not(.market) thead { display: none; }
   main table:not(.market) tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
-  main table:not(.market) td { width: auto; padding: 0 !important; border: 0; text-align: left; } main table:not(.market) .name { grid-column: 1 / -1; } main table:not(.market) td.withpic { padding-left: 46px !important; min-height: 38px; } .withpic .pic { top: 7px; }
+  main table:not(.market) td { width: auto; padding: 0 !important; border: 0; text-align: left; } main table:not(.market) .name { grid-column: 1 / -1; } main table:not(.market) td.withpic { padding-left: 46px !important; min-height: 38px; } main table:not(.market) td.withpic.big { padding-left: 58px !important; min-height: 50px; } .withpic .pic { top: 7px; }
   main table:not(.market) td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 400; color: var(--soft); }
   main table:not(.market) td input:not([type=checkbox]) { width: 100%; margin: 0; } .prep td.wide { grid-column: 1 / -1; } .prep select { margin-block: 0 4px; }
   main table:not(.market) tr.group { display: block; position: sticky; top: var(--top, 0px); z-index: 1; padding: 0; border: 0; background: #fff; }

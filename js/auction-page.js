@@ -17,27 +17,34 @@
   let found = [], list = [], cursors = [], word = "", shown = 50, picked = null, busy = false;
 
   // ---------- 둘러보기 ----------
-  let market = null, gear = null, mode = "item", group = "", ready = false, view = "browse", wanted = "", pick = null, more = 50, rows = [];
+  const FIRST = 20, STEP = 40; // 처음 보여 줄 줄 수, 더 보기로 늘리는 줄 수
+  let market = null, gear = null, dyes = null, mode = "item", group = "", ready = false, view = "browse", wanted = "", pick = null, more = FIRST, rows = [];
   const when = t => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   const number = id => { const t = $(id).value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : null; };
+  // 분류와 묶음은 매물을 조회할 때도 그대로 두고, 나머지 칸만 바꿈
   function show(v) {
     view = v;
-    $("browse").hidden = v !== "browse" || !market;
-    if (v === "browse") $("filters").hidden = true;
+    $("browse").hidden = v === "browse" && !market;
+    document.querySelectorAll("[data-for]").forEach(e => { e.hidden = !e.dataset.for.split(" ").includes(v === "live" ? "live" : mode); });
+    $("cat").parentNode.hidden = $("cat").parentNode.hidden || !market;
+    $("groups").hidden = !market || (mode === "dye" && v === "browse");
+    $("hot").hidden = v === "live";
   }
+  const chips = list => list.slice(0, 3).map(c => `<i class="chip" style="background:${c}"></i>`).join("");
   // 분류 칸: 고른 묶음에 든 분류만
   function drawCats() {
     const list = mode === "option" ? gear.rows : market.items, n = new Map(), now = $("cat").value;
     const groups = new Map();
-    list.forEach(i => { const g = A.groupOf(i.cat); groups.set(g, (groups.get(g) || 0) + 1); if (!group || g === group) n.set(i.cat, (n.get(i.cat) || 0) + 1); });
+    list.forEach(i => { const g = i.group; groups.set(g, (groups.get(g) || 0) + 1); if (!group || g === group) n.set(i.cat, (n.get(i.cat) || 0) + 1); });
     if (group && !groups.has(group)) { group = ""; return drawCats(); }
     $("groups").innerHTML = ["", ...Object.keys(A.GROUPS), "기타"].filter(g => !g || groups.has(g)).map(g => `<button type="button" data-group="${g}" aria-pressed="${g === group}">${g || "전체"}</button>`).join("");
     $("cat").innerHTML = `<option value="">${group || "전체"}</option>` + [...n.keys()].sort((a, b) => a.localeCompare(b, "ko")).map(k => `<option value="${esc(k)}"${k === now ? " selected" : ""}>${esc(k)}</option>`).join("");
-    document.querySelectorAll("[data-for]").forEach(e => { e.hidden = e.dataset.for !== mode; });
-    document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
-    $("modes").hidden = !gear;
+    drawModes();
   }
-  const inCat = i => { const c = $("cat").value; return c ? i.cat === c : !group || A.groupOf(i.cat) === group; };
+  function drawModes() {
+    document.querySelectorAll("[data-mode]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.mode === mode); b.hidden = !{ item: market, option: gear, dye: dyes }[b.dataset.mode]; });
+  }
+  const inCat = i => { const c = $("cat").value; return c ? i.cat === c : !group || i.group === group; };
   const by = () => ({ many: (a, b) => b.n - a.n, low: (a, b) => a.min - b.min, high: (a, b) => b.min - a.min, name: (a, b) => a.name.localeCompare(b.name, "ko") }[$("order").value]);
 
   // 장비 옵션: 장비마다 그 옵션이 붙은 매물의 최저가
@@ -53,6 +60,20 @@
     drawItem();
   }
 
+  // 염색 색상: 고른 색과 가까운 순서
+  function drawDyes() {
+    const q = A.squash($("word").value), want = A.readColor($("tint").value), near = Number($("near").value), top = number("top"), typed = $("tint").value.trim();
+    if (want) $("tintPick").value = A.hexOf(want);
+    $("hot").innerHTML = "";
+    rows = typed && !want ? [] : dyes.rows.filter(i => (!q || i.key.includes(q)) && (top === null || i.min <= top) && (!want || (i.gap = A.colorGap(i.rgb, want)) <= near)).sort((a, b) => (want ? Math.round(a.gap / 8) - Math.round(b.gap / 8) : 0) || by()(a, b));
+    if (pick && !rows.includes(pick)) pick = null;
+    say(typed && !want ? "색상 코드는 #FF9EBB 또는 255,158,187처럼 입력해 주세요." : `${when(dyes.updated)} 기준, ${fmt(rows.length)}가지 색${want ? "" : ". 색을 고르면 가까운 색부터 보여요."}`);
+    $("found").innerHTML = rows.length ? `<table class="market"><thead><tr><th>염색 앰플</th><th class="optcol">색상 코드</th><th class="num">최저가</th><th class="num cnt">매물</th></tr></thead><tbody>
+      ${rows.slice(0, more).map((i, n) => `<tr data-item="${n}"${i === pick ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === pick}"><i class="chip large" style="background:${i.hex}"></i>${esc(i.name)}</button><small class="under">${i.hex}</small></td><td class="optcol">${i.hex.toUpperCase()}<small>${i.rgb.join(", ")}</small></td><td class="num"><b>${fmt(i.min)}</b></td><td class="num cnt">${fmt(i.n)}</td></tr>`).join("")}</tbody></table>${rows.length > more ? `<div class="buttons more"><button type="button" data-more="rows">더 보기 (${fmt(rows.length - more)}가지)</button></div>` : ""}`
+      : typed && !want ? "" : `<p>가까운 색의 매물이 없어요. 비슷한 정도를 넓혀 보세요.</p>`;
+    drawItem();
+  }
+
   function drawBrowse() {
     show("browse");
     if (!market) {
@@ -60,6 +81,7 @@
       $("found").innerHTML = $("detail").innerHTML = ""; $("detail").classList.remove("open");
       return;
     }
+    if (mode === "dye") { drawModes(); return drawDyes(); }
     drawCats();
     if (mode === "option") return drawOptions();
     $("hot").innerHTML = "";
@@ -79,7 +101,7 @@
     if (!i) { box.innerHTML = rows.length ? `<p class="hint">아이템을 선택하면 매물을 조회할 수 있어요.</p>` : ""; return; }
     const fav = favs.includes(i.name), scroll = i.cat === "인챈트 스크롤"; // 넥슨 검색은 인챈트 이름으로 찾지 못함
     box.innerHTML = `<div class="head"><h2>${esc(i.name)}</h2><button type="button" class="text" data-close="1" aria-label="상세 닫기">${cross}</button></div>
-      <p class="price">${fmt(i.min)}골드</p>${i.opt ? `<p>${esc(i.kind)} ${esc(i.opt)}${i.level ? " " + i.level : ""}</p>` : ""}<p class="hint">${esc(i.cat)}, 매물 ${fmt(i.n)}건${i.opt ? "" : `, 총 ${fmt(i.count)}개`}<br>${when(i.t)} 기준</p>
+      <p class="price">${fmt(i.min)}골드</p>${i.opt ? `<p>${esc(i.kind)} ${esc(i.opt)}${i.level ? " " + i.level : ""}</p>` : ""}${i.hex ? `<p><i class="chip large" style="background:${i.hex}"></i>${i.hex.toUpperCase()}, ${i.rgb.join(", ")}</p>` : ""}<p class="hint">${esc(i.cat)}, 매물 ${fmt(i.n)}건${i.opt || i.hex ? "" : `, 총 ${fmt(i.count)}개`}<br>${when(i.t)} 기준</p>
       <div class="buttons more">${scroll ? "" : `<button type="button" class="main" data-live="${esc(i.name)}">지금 매물 조회</button>`}<button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div>
       ${scroll ? "" : `<p class="hint">매물 조회에서는 옵션과 색상까지 볼 수 있어요.${A.hasKey() ? "" : " 넥슨 API 키가 필요해요."}</p>`}`;
   }
@@ -90,19 +112,29 @@
     gear = { updated: Math.max(...ts), missing: e.cats.filter(c => !c.t).map(c => c.name), rows: e.rows.map(([n, c, o, level, min, count]) => {
       const [kind, ...rest] = e.opts[o].split(":"), opt = rest.join(":");
       if (kind === "세공") sum.set(opt, (sum.get(opt) || 0) + count);
-      return { name: e.names[n], key: A.squash(e.names[n]), cat: e.cats[c].name, t: e.cats[c].t, kind, opt, okey: A.squash(opt), level, min, n: count };
+      return { name: e.names[n], key: A.squash(e.names[n]), cat: e.cats[c].name, group: A.groupOf(e.cats[c].name), t: e.cats[c].t, kind, opt, okey: A.squash(opt), level, min, n: count };
     }) };
     gear.hot = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
-    if (view === "browse" && market) drawCats();
+    drawModes();
+  }
+  async function loadDyes() {
+    const d = await A.dye();
+    if (!d || !d.rows.length) return;
+    dyes = { updated: d.t, rows: d.rows.map(([n, hex, min, count]) => ({ name: d.names[n], key: A.squash(d.names[n]), cat: "염색 앰플", t: d.t, hex: "#" + hex, rgb: A.readColor(hex), min, n: count })) };
+    drawModes();
   }
   async function loadMarket() {
-    const m = await A.market();
+    // 지난번에 받은 목록을 먼저 보여 주고, 새 목록이 다르면 바꿈
+    const put = m => {
+      if (market && market.raw === m.updated) return;
+      market = { raw: m.updated, updated: Math.max(...m.cats.map(c => c.t)), items: m.items.map(([name, c, min, n, count]) => ({ name, key: A.squash(name), cat: m.cats[c].name, group: A.groupOf(m.cats[c].name), t: m.cats[c].t, min, n, count })) };
+      pick = null;
+      drawFavs();
+      if (view === "browse") drawBrowse();
+    };
+    const m = await A.market(put);
     ready = true;
-    if (m) {
-      market = { updated: Math.max(...m.cats.map(c => c.t)), items: m.items.map(([name, c, min, n, count]) => ({ name, key: A.squash(name), cat: m.cats[c].name, t: m.cats[c].t, min, n, count })) };
-    }
-    drawFavs();
-    if (view === "browse") drawBrowse();
+    if (m) put(m); else if (!market) drawBrowse();
   }
 
   function keyBox(open) {
@@ -164,11 +196,10 @@
 
   function draw() {
     const max = $("max").value.replace(/[,\s]/g, "");
-    list = A.filter(found, { name: $("name").value, kind: $("kind").value, sort: $("sort").value, option: $("option").value, max: /^\d+$/.test(max) ? Number(max) : null });
+    list = A.filter(found, { name: $("name").value, sort: $("sort").value, option: $("option").value, max: /^\d+$/.test(max) ? Number(max) : null });
     if (picked && !list.includes(picked)) picked = null;
-    $("filters").hidden = !found.length;
     $("found").innerHTML = !found.length ? "" : (list.length ? `<table class="market"><thead><tr><th>아이템</th><th class="num">개당 가격</th><th class="num cnt">수량</th><th class="num sum">합계</th><th class="num end">남은 시간</th></tr></thead><tbody>
-      ${list.slice(0, shown).map((i, n) => `<tr data-row="${n}"${i === picked ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === picked}">${esc(i.item_display_name || i.item_name)}</button></td>
+      ${list.slice(0, shown).map((i, n) => `<tr data-row="${n}"${i === picked ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === picked}">${chips(A.colorsOf(i).map(A.hexOf))}${esc(i.item_display_name || i.item_name)}</button></td>
         <td class="num"><b>${fmt(i.auction_price_per_unit)}</b></td><td class="num cnt">${fmt(i.item_count)}</td><td class="num sum">${fmt(i.auction_price_per_unit * i.item_count)}</td><td class="num end">${left(i.date_auction_expire)}</td></tr>`).join("")}</tbody></table>`
       : `<p>조건에 맞는 매물이 없어요.</p>`)
       + `<div class="buttons more">${list.length > shown ? `<button type="button" data-more="show">더 보기 (${fmt(list.length - shown)}건)</button>` : ""}${cursors.length ? `<button type="button" data-more="load">다음 매물 조회</button>` : ""}</div>`;
@@ -191,7 +222,7 @@
     if (!A.hasKey()) { wanted = text; say("매물 조회에는 넥슨 API 키가 필요해요. 한 번 저장하면 이 브라우저에서 계속 쓸 수 있어요.", true); keyBox(true); $("keyBox").scrollIntoView({ block: "center" }); $("keyInput").focus({ preventScroll: true }); return; }
     busy = true;
     show("live");
-    if (!more) { word = text.trim(); found = []; cursors = []; picked = null; shown = 50; $("word").value = word; $("max").value = $("option").value = ""; $("kind").innerHTML = $("name").innerHTML = ""; drawFavs(); draw(); }
+    if (!more) { word = text.trim(); found = []; cursors = []; picked = null; shown = 50; $("word").value = word; $("max").value = $("option").value = ""; $("name").innerHTML = ""; drawFavs(); draw(); }
     const kept = recent.get(word), reuse = !more && !again && fresh(word);
     if (!reuse) say("조회 중");
     // 전에 찾은 검색어는 결과가 있던 띄어쓰기만 다시 조회함
@@ -217,7 +248,7 @@
     // 이름이 똑같은 아이템이 있으면 그것부터 보여 줌
     const same = found.find(i => A.squash(i.item_name) === A.squash(word));
     options("name", "item_name", more ? $("name").value : same ? same.item_name : "");
-    options("kind", "auction_item_category", $("kind").value);
+    $("nameField").hidden = $("name").options.length < 3; // 한 가지 이름뿐이면 고를 것이 없음
     if (error) { say(error.message, true); if (error.code === "KEY" || error.code === "OPENAPI00005") keyBox(true); }
     else {
       keyBox();
@@ -237,6 +268,7 @@
     drawDetail();
   }
   let place = { word: "", y: 0 }; // 매물을 보러 가기 전의 검색어와 스크롤 위치
+  const optionOf = i => !i ? "" : i.hex ? i.hex : i.opt ? `${i.opt.replace(/[()]/g, " ")} ${i.level || ""}` : ""; // 매물 조회에 이어 쓸 옵션
   async function open(name, option) {
     if (view === "browse") place = { word: $("word").value, y: scrollY };
     await search(name, false, false, true);
@@ -246,7 +278,7 @@
 
   document.addEventListener("submit", e => {
     e.preventDefault();
-    if (e.target.id === "searchForm") { if (!market) return search($("word").value); more = 50; return drawBrowse(); }
+    if (e.target.id === "searchForm") { if (!market) return search($("word").value); more = FIRST; return drawBrowse(); }
     const key = $("keyInput").value.trim();
     if (!/^[\x21-\x7e]{10,}$/.test(key)) return say("API 키 형식이 올바르지 않아요. 다시 복사해 주세요.", true);
     if (!A.store(A.KEY, key)) return say("이 브라우저에서는 키를 저장할 수 없어요.", true);
@@ -258,7 +290,7 @@
     if (item) {
       pick = rows[item.dataset.item];
       // 키를 저장한 기기에서는 매물과 옵션을 바로 보여 줌
-      if (A.hasKey() && pick.cat !== "인챈트 스크롤") return open(pick.name, pick.opt && `${pick.opt.replace(/[()]/g, " ")} ${pick.level || ""}`);
+      if (A.hasKey() && pick.cat !== "인챈트 스크롤") return open(pick.name, optionOf(pick));
       document.querySelectorAll("[data-item]").forEach(r => { r.classList.toggle("on", r === item); r.querySelector("button").setAttribute("aria-pressed", r === item); });
       return drawItem();
     }
@@ -271,32 +303,38 @@
     if (d.key === "open") { keyBox(true); $("keyBox").scrollIntoView({ block: "center" }); $("keyInput").focus({ preventScroll: true }); }
     if (d.key === "close") keyBox();
     if (d.key === "clear") { A.store(A.KEY, null); keyBox(); say("API 키를 삭제했어요."); }
-    if (d.word) { mode = "item"; group = ""; $("word").value = d.word; more = 50; $("cat").value = ""; $("top").value = ""; if (market) { drawBrowse(); pick = rows.find(r => r.key === A.squash(d.word)) || null; drawBrowse(); } else search(d.word); }
-    if (d.live) { if (market && market.items.some(i => i.name === d.live)) open(d.live, pick && pick.name === d.live && pick.opt ? `${pick.opt.replace(/[()]/g, " ")} ${pick.level || ""}` : ""); else search(d.live); }
-    if (d.mode) { mode = d.mode; more = 50; pick = null; $("order").value = mode === "option" ? "low" : "many"; drawBrowse(); }
-    if ("group" in d) { group = d.group; more = 50; $("cat").value = ""; drawBrowse(); }
-    if (d.opt) { $("opt").value = d.opt; more = 50; drawBrowse(); }
+    if (d.word) { mode = "item"; group = ""; $("word").value = d.word; more = FIRST; $("cat").value = ""; $("top").value = ""; if (market) { drawBrowse(); pick = rows.find(r => r.key === A.squash(d.word)) || null; drawBrowse(); } else search(d.word); }
+    if (d.live) { if (market && market.items.some(i => i.name === d.live)) open(d.live, pick && pick.name === d.live ? optionOf(pick) : ""); else search(d.live); }
+    // 매물을 보다가 분류를 바꾸면, 조회하던 이름은 지우고 목록으로
+    if ((d.mode || "group" in d) && view === "live") $("word").value = "";
+    if (d.mode) { mode = d.mode; more = FIRST; pick = null; $("order").value = mode === "item" ? "many" : "low"; drawBrowse(); }
+    if ("group" in d) { group = d.group; more = FIRST; $("cat").value = ""; drawBrowse(); }
+    if (d.opt) { $("opt").value = d.opt; more = FIRST; drawBrowse(); }
     if (d.back) { $("word").value = place.word; drawBrowse(); drawFavs(); scrollTo(0, place.y); }
     if (d.again) search(word, false, true);
     if (d.fav) favs.push(d.fav);
     if (d.unfav) favs = favs.filter(f => f !== d.unfav);
     if (d.fav || d.unfav) { A.store(FAV, JSON.stringify(favs)); drawFavs(); if (view === "browse" && market) drawItem(); }
-    if (d.more === "rows") { more += 50; drawBrowse(); }
+    if (d.more === "rows") { more += STEP; drawBrowse(); }
     if (d.more === "show") { shown += 50; draw(); }
     if (d.more === "load") search(word, true);
   });
   // 이름을 입력하면 바로 목록이 걸러짐. 한글을 조합하는 중에도 따라감
-  const refilter = () => { if (!market) return; more = 50; drawBrowse(); };
+  const refilter = () => { if (!market) return; more = FIRST; drawBrowse(); };
   $("word").addEventListener("input", refilter);
-  $("browse").addEventListener("input", refilter);
+  $("browse").addEventListener("input", e => {
+    if (e.target.id === "tintPick") $("tint").value = e.target.value.toUpperCase();
+    if (view === "live" && e.target.id !== "cat") { shown = 50; return draw(); }
+    if (view === "live") $("word").value = "";
+    refilter();
+  });
   document.addEventListener("keydown", e => { if (e.key === "Tab" || e.key.startsWith("Arrow")) document.body.classList.add("keys"); });
   document.addEventListener("pointerdown", () => document.body.classList.remove("keys"));
-  $("filters").addEventListener("input", () => { shown = 50; draw(); });
 
   SCENE.place("pera");
   // 물물교역 페이지에서 고른 날씨를 따라감
   let sky = "";
   try { sky = JSON.parse(A.load("mabi-trade-v1")).top.weather || ""; } catch (e) { sky = ""; }
   SCENE.weather(sky);
-  drawFavs(); drawBrowse(); loadMarket().then(loadGear);
+  drawFavs(); drawBrowse(); loadMarket().then(() => { loadGear(); loadDyes(); });
 })();

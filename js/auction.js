@@ -64,16 +64,28 @@ window.AUCTION = (function () {
   }
 
   // 깃허브가 하루 네 번 모아 둔 시세. 키가 없어도 받을 수 있음 (tools/collect.mjs)
-  async function saved(file) {
+  // early: 이 브라우저에 남아 있는 지난 파일을 먼저 돌려받음. 새 파일을 기다리는 동안 화면을 채움
+  async function saved(file, early) {
+    const url = "https://raw.githubusercontent.com/jelly-happy-lab/mabinogi-trade/prices/" + file;
+    let box = null;
     try {
-      const r = await fetch("https://raw.githubusercontent.com/jelly-happy-lab/mabinogi-trade/prices/" + file, { cache: "no-cache" });
-      return r.ok ? await r.json() : null;
+      box = await caches.open("mabi-saved");
+      const old = early && await box.match(url), j = old && await old.json();
+      if (j && Date.now() - j.updated < 30 * 864e5) early(j);
+    } catch (e) { box = null; }
+    try {
+      const r = await fetch(url, { cache: "no-cache" });
+      if (!r.ok) return null;
+      if (box) box.put(url, r.clone()).catch(() => {});
+      return await r.json();
     } catch (e) { return null; }
   }
   const shared = async () => ((await saved("prices.json")) || {}).items || {}; // 재료 시세
-  const market = () => saved("market.json"); // 경매장 전체: 아이템별 최저가와 매물 수
+  const market = early => saved("market.json", early); // 경매장 전체: 아이템별 최저가와 매물 수
 
   const equip = () => saved("equip.json"); // 장비별 세공과 인챈트의 최저가
+
+  const dye = () => saved("dye.json"); // 염색 앰플의 색상별 최저가
 
   // 분류를 큰 묶음으로. 여기에 없는 분류는 "기타"
   const GROUPS = {
@@ -84,7 +96,8 @@ window.AUCTION = (function () {
     "재료": "허브, 제련/블랙스미스, 천옷/방직, 힐웬 공학, 매직 크래프트, 기타 재료, 도면, 옷본, 스케치, 불타래",
     "소모품": "포션, 음식, 염색 앰플, 기타 소모품, 퍼퓸, 던전 통행증, 뷰티 쿠폰, 변신 메달, 분양 메달"
   };
-  const groupOf = cat => Object.keys(GROUPS).find(g => GROUPS[g].split(", ").includes(cat)) || "기타";
+  const inGroup = new Map(Object.entries(GROUPS).flatMap(([g, l]) => l.split(", ").map(c => [c, g])));
+  const groupOf = cat => inGroup.get(cat) || "기타";
 
   // 옵션 한 줄을 읽기 쉬운 글자로
   const optionValue = o => [[o.option_value, o.option_value2].filter(v => v !== null && v !== undefined && v !== "").join(" ~ "), o.option_desc].filter(Boolean).join(" ");
@@ -112,14 +125,30 @@ window.AUCTION = (function () {
   }
   const squash = t => String(t || "").replace(/\s+/g, "").toLowerCase();
 
+  // "#FF781E", "FF781E", "255,120,30" 을 [255, 120, 30] 으로. 색상 코드가 아니면 null
+  function readColor(text) {
+    const t = String(text || "").trim(), hex = t.match(/^(?:#|0x)?(?:ff)?([0-9a-f]{6})$/i), rgb = t.match(/^(?:rgb\()?\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*\)?$/);
+    if (hex) return [0, 2, 4].map(i => parseInt(hex[1].slice(i, i + 2), 16));
+    return rgb && rgb.slice(1).every(n => n <= 255) ? rgb.slice(1).map(Number) : null;
+  }
+  const hexOf = c => "#" + c.map(n => n.toString(16).padStart(2, "0")).join("");
+  // 눈에 보이는 색의 차이. 0 이면 같은 색, 30 안쪽은 거의 같은 색
+  function colorGap(a, b) {
+    const m = (a[0] + b[0]) / 2, [r, g, l] = a.map((n, i) => n - b[i]);
+    return Math.sqrt((2 + m / 256) * r * r + 4 * g * g + (2 + (255 - m) / 256) * l * l);
+  }
+  // 매물에 든 색을 차례대로
+  const colorsOf = i => (i.item_option || []).map(colorOf).filter(Boolean).map(readColor);
+
   // 받아 온 매물 안에서 거르기. 옵션은 띄어 쓴 말이 모두 든 한 줄이 있어야 함
   function filter(list, f) {
-    const words = f.option.toLowerCase().split(/\s+/).filter(Boolean);
+    const tint = readColor(f.option), words = tint ? [] : f.option.toLowerCase().split(/\s+/).filter(Boolean);
     const sort = { price: i => i.auction_price_per_unit, total: i => i.auction_price_per_unit * i.item_count, end: i => +new Date(i.date_auction_expire) }[f.sort];
     return list.filter(i => (!f.name || i.item_name === f.name) && (!f.kind || i.auction_item_category === f.kind) && (f.max === null || i.auction_price_per_unit <= f.max)
+      && (!tint || colorsOf(i).some(c => colorGap(c, tint) <= 60))
       && (!words.length || (i.item_option || []).some(o => { const t = squash(optionText(o)); return words.every(w => t.includes(w)); })))
       .sort((a, b) => sort(a) - sort(b));
   }
 
-  return { call, used, exact, shared, market, equip, GROUPS, groupOf, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
+  return { call, used, exact, shared, market, equip, dye, readColor, hexOf, colorGap, colorsOf, GROUPS, groupOf, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
 })();

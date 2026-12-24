@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
-<script src="js/data.js?v=21"></script><script src="js/calc.js?v=21"></script><script src="js/auction.js?v=21"></script><script src="tools/collect-core.js?v=21"></script><script src="js/icons.js?v=21"></script>
+<script src="js/data.js?v=22"></script><script src="js/calc.js?v=22"></script><script src="js/auction.js?v=22"></script><script src="tools/collect-core.js?v=22"></script><script src="js/icons.js?v=22"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -93,6 +93,10 @@ check("최대 이익: 6티어는 재료가 비싸도 먼저 싣고, 재료비 30
 check("최대 이익: 시세를 모두 모르면 상위 티어부터", [fl({}).qty, fl({}).tier], [{ s: 2, a: 5 }, true]);
 check("6티어 재료는 직접 제작이 기본, 구매로 바꾸면 구매가", [C.material(D, "탈틴 농장 강화 섬유", mk({ prices: { "탈틴 농장 강화 섬유": 500 } })).cost, C.material(D, "탈틴 농장 강화 섬유", mk({ prices: { "탈틴 농장 강화 섬유": 500 }, modes: { "탈틴 농장 강화 섬유": "buy" } })).cost, C.material(D, "적철판", mk({ prices: { "적철판": 9e5, "적철괴": 7e4 } })).method], [0, 500, "craft"]);
 check("모든 재료에 그림이 있음", Object.keys(COLLECT.names(D, C).need).filter(n => !COLLECT.names(D, C).extra.has(n) && !ICONS.of(n)), []);
+check("모든 교역품에 그림이 있음", D.posts.flatMap(x => C.itemsOf(D, x.id)).filter(i => !ICONS.of(i.name)).map(i => i.name), []);
+check("색상 코드 읽기", ["#FF781E", "ff781e", "0xFFFF781E", "255, 120, 30", "빨강"].map(A.readColor), [[255, 120, 30], [255, 120, 30], [255, 120, 30], [255, 120, 30], null]);
+check("비슷한 색이 더 가까움", A.colorGap([255, 120, 30], [250, 125, 35]) < 40 && A.colorGap([255, 120, 30], [30, 120, 255]) > 300, true);
+check("색상 코드로 매물 거르기", A.filter([["255,120,30", 3], ["10,20,30", 1]].map(([v, p]) => ({ auction_price_per_unit: p, item_count: 1, item_option: [{ option_type: "아이템 색상", option_sub_type: "파트 A", option_value: v }] })), { sort: "price", option: "#FF781E", max: null }).map(i => i.auction_price_per_unit), [3]);
 check("이동 속도: 의상 15와 로브 20 중 큰 쪽 + 포션 10", C.speed(D, { outfit: 15, robe: true, potion: true }), 30);
 
 const need = C.needs(D, [{ item: { mats: { "건초 더미": 2 } }, qty: 3 }]);
@@ -136,6 +140,9 @@ check("매물이 없으면 모름", C.buyPrice([], 3), null);
   check("일부 분류만 받으면 나머지 목록과 재료 시세는 그대로", [eq.prices.calls.slice(-1)[0].n, eq.prices.items["은판"].p, eq.market.items.some(r => r[0] === "은판"), eq.market.pages], [1, 100, true, sc.market.pages]);
   const eq2 = await COLLECT.scan({ D, C, old: {}, market: eq.market, equip: eq.equip, now: now + H, list: async () => { throw Object.assign(new Error(), { code: "NETWORK" }); } });
   check("장비 옵션도 끊기면 지난 자료를 씀", lines(eq2.equip), lines(eq.equip));
+  const dyeList = async q => ({ items: q.auction_item_category === "염색 앰플" ? [["255,120,30", 500], ["255,120,30", 300], ["", 100]].map(([v, p]) => mk1("염색 앰플", p, 1, { item_option: v ? [{ option_type: "아이템 색상", option_value: v }] : [{ option_type: "설명", option_value: "무작위" }] })) : [], next: null });
+  const dy = await COLLECT.scan({ D, C, old: {}, market: sc.market, equip: eq.equip, dye: null, now, list: dyeList, only: ["염색 앰플"] });
+  check("염색 색상: 같은 색을 묶어 최저가, 색이 없으면 예시만", [dy.dye.rows, dy.dye.other, lines(dy.equip).length], [[[0, "ff781e", 300, 2]], ["설명 무작위"], 3]);
   check("횟수가 모자라면 전체를 받지 않음", [COLLECT.canScan({ calls: [{ t: now, n: 700 }] }, { pages: 320 }, now), COLLECT.canScan({ calls: [] }, { pages: 320 }, now)], [false, true]);
   // 하루 네 번 (재료, 전체, 전체, 재료)을 사흘 돌려 봄. 전체는 325번 드는 것으로 봄
   let st = {}, most = 0, scans = 0;
