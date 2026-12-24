@@ -16,7 +16,7 @@ function check(name, got, want) {
   list.append(li);
 }
 const D = DATA, C = CALC;
-const mk = o => ({ prices: {}, modes: {}, rates: {}, fee: 5, ...o });
+const mk = o => ({ prices: {}, modes: {}, rates: {}, ...o });
 const noBonus = { mastery: 0, harmony: 0, william: 0, other: 0, guarantee: "none", double: false };
 
 check("알파카 마차 + 그랜드마스터 = 11칸 1200", C.capacity(D, { transport: "alpaca", partner: "none", grandmaster: true }), { slots: 11, weight: 1200 });
@@ -28,7 +28,8 @@ check("만드는 게 싸면 만들기", [C.material(D, "은판", m).method, C.ma
 m.rates["은판"] = 50;
 check("성공률 50%면 재료비 2배라 사기", [C.material(D, "은판", m).method, C.material(D, "은판", m).craft], ["buy", 3400]);
 m.modes["은판"] = "own";
-check("직접 모은 재료는 수수료 5%를 뺀 값", C.material(D, "은판", m).cost, 2850);
+check("직접 획득한 재료는 골드를 쓰지 않음", C.material(D, "은판", m).cost, 0);
+check("와이번 볼트: 나무장작, 발톱, 포이즌 포션 1개씩", C.material(D, "발리스타용 독 묻은 와이번 볼트", mk({ prices: { "나무장작": 10, "와이번의 발톱": 200, "포이즌 포션": 300 } })).craft, 510);
 check("시세를 모르면 0이 아니라 모름", C.material(D, "금판", mk({})).cost, null);
 
 check("보너스는 더하기: 15 + 75 = 90%", C.bonus(D, { ...noBonus, mastery: 15, guarantee: "imp2" }).multiplier, 1.9);
@@ -68,6 +69,11 @@ check("건초 더미 1개가 있으면 2개분만 준비", pick(C.prep(D, bait, 
 check("시세를 몰라도 만들 수 있으면 만들기", C.prep(D, bait, mk({}), {})[0].method, "craft");
 const two = [{ item: { post: "a", postName: "A", name: "가", mats: { "빵": 1 } }, qty: 2 }, { item: { post: "b", postName: "B", name: "나", mats: { "빵": 1 } }, qty: 3 }];
 check("교역소별: 두 곳에 드는 재료는 앞 교역소부터 채움", C.byPost(two, { "빵": 3 }).map(g => [g.rows[0].need, g.rows[0].short, g.rows[0].upto]), [[2, 0, 2], [3, 2, 5]]);
+const trip = q => C.summary(D, [{ item: it, qty: q, price: 1000 }], mk({ prices: { "은괴": 100 } }), { ...noBonus, guarantee: "ogre" }, { rate: 3, guaranteePrice: 500 });
+check("두 번 운송하면 보증서도 두 장", [C.total([trip(6), trip(5)]).guaranteeGold, C.total([trip(6), trip(5)]).slots], [1000, 3]);
+check("하나라도 모르면 합계도 모름", C.total([trip(1), { ...trip(1), profit: null }]).profit, null);
+check("목요일 오전 7시에 새 주", ["2026-12-31T06:59:00+09:00", "2026-12-31T07:00:00+09:00"].map(t => C.week(Date.parse(t))), [0, 1]);
+check("확인하지 못한 제작법은 구매로", C.prep(D, [{ item: { name: "가", mats: { "마나 500 포션": 1 } }, qty: 1 }], mk({}), {}).map(r => [r.name, r.method]), [["마나 500 포션", "buy"]]);
 const A = AUCTION;
 check("롱소드는 띄어 쓴 이름도 검색", A.spellings("롱소드").keywords, ["롱소드", "롱,소드", "롱소,드"]);
 check("롱 소드는 붙여 쓴 이름도 검색", A.spellings("롱 소드").keywords, ["롱,소드", "롱소드"]);

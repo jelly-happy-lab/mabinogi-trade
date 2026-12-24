@@ -45,14 +45,13 @@
 
   function keyBox(open) {
     const has = A.hasKey();
-    $("keyBox").innerHTML = has && !open
-      ? `<p class="hint">API 키 저장됨 <button type="button" class="text" data-key="clear">삭제</button></p>`
-      : `<div class="keybox"><h2>넥슨 API 키 등록</h2>
+    // 키가 있으면 숨김. 맨 아래 "API 키 설정"을 누르거나 키가 틀렸을 때만 보임
+    $("keyBox").innerHTML = has && !open ? "" : `<div class="keybox"><h2>넥슨 API 키 ${has ? "설정" : "등록"}</h2>
         <ol><li><a href="https://openapi.nexon.com/ko/" target="_blank" rel="noopener">NEXON Open API</a>에 로그인</li>
         <li>내 애플리케이션 &gt; 애플리케이션 등록 (게임: 마비노기, 타입: 개발 단계)</li>
         <li>발급된 API Key를 아래에 붙여 넣기</li></ol>
         <form id="keyForm" class="search"><input id="keyInput" type="password" autocomplete="off" aria-label="넥슨 API 키" placeholder="API Key"><button class="main">저장</button></form>
-        <p class="hint">키는 이 브라우저에만 저장돼요. 다른 사람에게 공유하지 마세요.</p></div>`;
+        <p class="hint">키는 이 브라우저에만 저장돼요. 다른 사람에게 공유하지 마세요.</p>${has ? `<div class="buttons"><button type="button" data-key="close">닫기</button><button type="button" class="text" data-key="clear">저장된 키 삭제</button></div>` : ""}</div>`;
   }
 
   const say = (text, bad) => { $("searchMsg").textContent = text; $("searchMsg").className = bad ? "loss" : ""; };
@@ -162,7 +161,9 @@
     if (!b) return;
     const d = b.dataset;
     if (d.close) { picked = null; document.querySelectorAll("tr.on").forEach(r => r.classList.remove("on")); drawDetail(); }
-    if (d.key) { A.store(A.KEY, null); keyBox(); say("API 키를 삭제했어요."); }
+    if (d.key === "open") { keyBox(true); $("keyBox").scrollIntoView({ block: "center" }); $("keyInput").focus({ preventScroll: true }); }
+    if (d.key === "close") keyBox();
+    if (d.key === "clear") { A.store(A.KEY, null); keyBox(); say("API 키를 삭제했어요."); }
     if (d.word) search(d.word);
     if (d.fav) favs.push(d.fav);
     if (d.unfav) favs = favs.filter(f => f !== d.unfav);

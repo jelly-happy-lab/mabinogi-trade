@@ -27,8 +27,8 @@ window.CALC = (function () {
 
   /*
     재료 1개의 값.
-    market = { prices: {이름: 골드}, modes: {이름: auto|buy|craft|own}, rates: {이름: 성공률%}, fee: 수수료% }
-    own(직접 모음)은 공짜가 아니라 "경매장에 팔았다면 받을 돈"으로 계산
+    market = { prices: {이름: 골드}, modes: {이름: auto|buy|craft|own}, rates: {이름: 성공률%} }
+    own(직접 획득)은 던전, 아르바이트, 채집으로 얻은 재료. 골드를 쓰지 않으므로 0
   */
   function material(data, name, market, visiting) {
     visiting = visiting || [];
@@ -50,7 +50,7 @@ window.CALC = (function () {
     let method = mode, cost;
     if (mode === "buy") cost = buy;
     else if (mode === "craft") cost = craft;
-    else if (mode === "own") cost = buy === null ? null : buy * (1 - market.fee / 100);
+    else if (mode === "own") cost = 0;
     else if (craft !== null && (buy === null || craft < buy)) { method = "craft"; cost = craft; }
     else { method = "buy"; cost = buy; }
     return { buy, craft, missing, method, cost };
@@ -150,6 +150,17 @@ window.CALC = (function () {
     };
   }
 
+  // 여러 번 나르는 짐의 합계. 하나라도 모르면 합계도 모름
+  function total(list) {
+    const add = k => list.reduce((n, r) => n === null || r[k] === null ? null : n + r[k], 0);
+    const out = { noPrice: list.flatMap(r => r.noPrice), noCost: list.flatMap(r => r.noCost) };
+    ["count", "slots", "weight", "base", "ducats", "cost", "guaranteeGold", "profit", "guaranteeGain"].forEach(k => { out[k] = add(k); });
+    return out;
+  }
+
+  // 몇 번째 교역 주인지. 매주 목요일 오전 7시(한국 시간)에 바뀜
+  const week = now => Math.floor((now - Date.parse("2026-12-24T07:00:00+09:00")) / (7 * 864e5));
+
   /*
     재료 준비: 교역품에 드는 재료와, 만들 때 드는 하위 재료를 이름별로 모음
     have = {이름: 가진 개수}. 이미 가진 만큼은 빼고, 모자란 만큼만 하위 재료로 내려감
@@ -240,5 +251,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, tierLoad, summary, prep, byPost, speed, slotsFor };
+  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, tierLoad, summary, total, week, prep, byPost, speed, slotsFor };
 })();
