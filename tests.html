@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>계산 검사</title>
+<style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
+<body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
+<script src="js/data.js"></script><script src="js/calc.js"></script>
+<script>
+// 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
+let ok = 0, bad = 0;
+function check(name, got, want) {
+  const pass = JSON.stringify(got) === JSON.stringify(want);
+  pass ? ok++ : bad++;
+  const li = document.createElement("li");
+  li.className = pass ? "" : "bad";
+  li.textContent = (pass ? "통과: " : "실패: ") + name + (pass ? "" : " / 나온 값 " + JSON.stringify(got) + " / 맞는 값 " + JSON.stringify(want));
+  list.append(li);
+}
+const D = DATA, C = CALC;
+const mk = o => ({ prices: {}, modes: {}, rates: {}, fee: 5, ...o });
+const noBonus = { mastery: 0, harmony: 0, william: 0, other: 0, guarantee: "none", double: false };
+
+check("알파카 마차 + 그랜드마스터 = 11칸 1200", C.capacity(D, { transport: "alpaca", partner: "none", grandmaster: true }), { slots: 11, weight: 1200 });
+check("알파카는 파트너가 더해지지 않음", C.capacity(D, { transport: "alpaca", partner: "william" }), { slots: 10, weight: 1100 });
+check("낙타 + 윌리엄 + 덮개 = 9칸 1700", C.capacity(D, { transport: "camel", partner: "william", cover: true }), { slots: 9, weight: 1700 });
+
+let m = mk({ prices: { "은판": 3000, "은괴": 1700 } });
+check("만드는 게 싸면 만들기", [C.material(D, "은판", m).method, C.material(D, "은판", m).cost], ["craft", 1700]);
+m.rates["은판"] = 50;
+check("성공률 50%면 재료비 2배라 사기", [C.material(D, "은판", m).method, C.material(D, "은판", m).craft], ["buy", 3400]);
+m.modes["은판"] = "own";
+check("직접 모은 재료는 수수료 5%를 뺀 값", C.material(D, "은판", m).cost, 2850);
+check("시세를 모르면 0이 아니라 모름", C.material(D, "금판", mk({})).cost, null);
+
+check("보너스는 더하기: 15 + 75 = 90%", C.bonus(D, { ...noBonus, mastery: 15, guarantee: "imp2" }).multiplier, 1.9);
+check("2배 이벤트는 마지막에 곱하기", C.bonus(D, { ...noBonus, other: 50, double: true }).multiplier, 3);
+
+const it = { name: "시험품", stack: 5, weight: 10, mats: { "은괴": 2 } };
+const sm = C.summary(D, [{ item: it, qty: 6, price: 1000 }], mk({ prices: { "은괴": 100 } }), { ...noBonus, mastery: 10, guarantee: "ogre" }, { rate: 3, guaranteePrice: 500, rewardGold: 0 });
+check("6개는 2칸, 무게 60", [sm.slots, sm.weight], [2, 60]);
+check("판매 6000×1.25 + 300 = 7800두카트", sm.ducats, 7800);
+check("차익 7800×3 − 1200 − 500 = 21700골드", sm.profit, 21700);
+check("보증서 이득 (900 + 300)×3 − 500 = 3100골드", Math.round(sm.guaranteeGain), 3100);
+check("보증서 가격을 모르면 합친 차익도 모름", C.summary(D, [{ item: it, qty: 1, price: 1 }], mk({ prices: { "은괴": 1 } }), { ...noBonus, guarantee: "ogre" }, { rate: 1, guaranteePrice: null }).profit, null);
+
+// 모든 경우를 직접 세어 본 답과 자동 채우기의 답 비교
+let same = true;
+for (let t = 0; t < 60; t++) {
+  const r = n => 1 + Math.floor(Math.random() * n);
+  const items = [0, 1, 2].map(k => ({ key: k, value: r(50), max: r(6), stack: r(3), weight: r(9) }));
+  const cap = { slots: r(5), weight: r(50) };
+  let top = 0;
+  for (let a = 0; a <= items[0].max; a++) for (let b = 0; b <= items[1].max; b++) for (let c = 0; c <= items[2].max; c++) {
+    const q = [a, b, c];
+    const s = q.reduce((n, x, i) => n + Math.ceil(x / items[i].stack), 0), w = q.reduce((n, x, i) => n + x * items[i].weight, 0);
+    if (s <= cap.slots && w <= cap.weight) top = Math.max(top, q.reduce((n, x, i) => n + x * items[i].value, 0));
+  }
+  const res = C.bestLoad(items, cap);
+  const sum = items.reduce((n, i) => n + (res[i.key] || 0) * i.value, 0);
+  const sl = items.reduce((n, i) => n + Math.ceil((res[i.key] || 0) / i.stack), 0), we = items.reduce((n, i) => n + (res[i.key] || 0) * i.weight, 0);
+  if (sum !== top || sl > cap.slots || we > cap.weight) same = false;
+}
+check("자동 채우기가 60번 모두 최선의 답", same, true);
+
+const shop = C.shopping(D, [{ item: { mats: { "건초 더미": 1 } }, qty: 3 }], mk({ modes: { "건초 더미": "craft", "최고급 가죽끈": "craft" } }));
+check("장보기는 하위 재료까지 풀기", shop.buy, { "최고급 가죽": 3, "못쓰게 된 밀 이파리": 60 });
+
+check("이동 속도: 의상 15와 로브 20 중 큰 쪽 + 포션 10", C.speed(D, { outfit: 15, robe: true, potion: true }), 30);
+
+total.textContent = bad ? "실패 " + bad + "개, 통과 " + ok + "개" : "모두 통과 (" + ok + "개)";
+</script></body></html>

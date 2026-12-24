@@ -1,0 +1,185 @@
+/*
+  [계산] 화면과 상관없는 계산만 모아 둔 파일입니다.
+  계산 규칙이 바뀌면 여기만 고치고, tests.html 을 열어 모두 통과하는지 확인하세요.
+  값을 모르면 0이 아니라 null 로 둡니다. (모르는 재료비를 공짜로 착각하지 않도록)
+*/
+window.CALC = (function () {
+
+  // 교역소의 교역품 목록 (매월 바뀌는 6티어 포함)
+  function itemsOf(data, postId) {
+    const post = data.posts.find(p => p.id === postId);
+    const list = post.items.map(i => ({ ...i }));
+    if (data.tier6[postId]) list.push({ tier: 6, ...data.tier6[postId] });
+    return list.map(i => ({ ...i, post: postId, postName: post.name, key: postId + ":" + i.name }));
+  }
+
+  // 최대 칸 수와 무게
+  function capacity(data, load) {
+    const t = data.transports.find(x => x.id === load.transport);
+    const p = data.partners.find(x => x.id === (t.partner ? load.partner : "none"));
+    let slots = t.slots + p.slots + (load.extraSlots || 0);
+    let weight = t.weight + p.weight + (load.extraWeight || 0);
+    data.loadBonuses.forEach(b => {
+      if (load[b.id]) { slots += b.slots; weight += b.weight; }
+    });
+    return { slots, weight };
+  }
+
+  /*
+    재료 1개의 값.
+    market = { prices: {이름: 골드}, modes: {이름: auto|buy|craft|own}, rates: {이름: 성공률%}, fee: 수수료% }
+    own(직접 모음)은 공짜가 아니라 "경매장에 팔았다면 받을 돈"으로 계산
+  */
+  function material(data, name, market, visiting) {
+    visiting = visiting || [];
+    const price = market.prices[name];
+    const buy = price === undefined ? null : price;
+    const recipe = data.recipes[name];
+    let craft = null;
+    const missing = [];
+    if (recipe && !visiting.includes(name)) {
+      let sum = 0;
+      Object.entries(recipe.mats).forEach(([m, n]) => {
+        const r = material(data, m, market, visiting.concat(name));
+        if (r.cost === null) missing.push(m); else sum += r.cost * n;
+      });
+      const rate = market.rates[name] === undefined ? 100 : market.rates[name];
+      if (!missing.length && rate > 0) craft = sum / (rate / 100);
+    }
+    const mode = market.modes[name] || "auto";
+    let method = mode, cost;
+    if (mode === "buy") cost = buy;
+    else if (mode === "craft") cost = craft;
+    else if (mode === "own") cost = buy === null ? null : buy * (1 - market.fee / 100);
+    else if (craft !== null && (buy === null || craft < buy)) { method = "craft"; cost = craft; }
+    else { method = "buy"; cost = buy; }
+    return { buy, craft, missing, method, cost };
+  }
+
+  // 교역품 1개의 재료비
+  function itemCost(data, item, market) {
+    let sum = 0;
+    const missing = [];
+    Object.entries(item.mats).forEach(([m, n]) => {
+      const r = material(data, m, market);
+      if (r.cost === null) missing.push(m); else sum += r.cost * n;
+    });
+    return { cost: missing.length ? null : sum, missing };
+  }
+
+  // 판매 보너스는 서로 더하고, 2배 이벤트는 마지막에 곱함
+  function bonus(data, b) {
+    const g = data.guarantees.find(x => x.id === b.guarantee);
+    const base = b.mastery + b.harmony + b.william + b.other;
+    const times = b.double ? 2 : 1;
+    return {
+      pct: base + g.pct,
+      multiplier: (1 + (base + g.pct) / 100) * times,
+      withoutGuarantee: (1 + base / 100) * times,
+      guarantee: g
+    };
+  }
+
+  const slotsFor = (qty, stack) => Math.ceil(qty / stack);
+
+  /*
+    가장 이득인 짐 찾기.
+    list = [{ key, value: 1개 이득, max, stack, weight }]
+    칸과 무게를 모두 지키는 조합 중 합계가 가장 큰 것을 찾음
+  */
+  function bestLoad(list, cap) {
+    const W = Math.max(0, Math.floor(cap.weight)), S = Math.max(0, Math.floor(cap.slots));
+    const width = W + 1, size = (S + 1) * width;
+    let best = new Float64Array(size);
+    const picks = [];
+    const usable = list.filter(i => i.value > 0 && i.max > 0);
+    usable.forEach(it => {
+      const next = best.slice();
+      const pick = new Uint16Array(size);
+      const max = Math.min(it.max, S * it.stack, Math.floor(W / it.weight));
+      for (let q = 1; q <= max; q++) {
+        const s = slotsFor(q, it.stack), w = q * it.weight, v = q * it.value;
+        for (let a = s; a <= S; a++) {
+          for (let b = w; b <= W; b++) {
+            const total = best[(a - s) * width + b - w] + v;
+            const at = a * width + b;
+            if (total > next[at]) { next[at] = total; pick[at] = q; }
+          }
+        }
+      }
+      best = next;
+      picks.push(pick);
+    });
+    const result = {};
+    let a = S, b = W;
+    for (let i = usable.length - 1; i >= 0; i--) {
+      const q = picks[i][a * width + b];
+      if (q) {
+        result[usable[i].key] = q;
+        a -= slotsFor(q, usable[i].stack);
+        b -= q * usable[i].weight;
+      }
+    }
+    return result;
+  }
+
+  // 짐 전체 결과. lines = [{ item, qty, price }], rate = 1두카트당 골드(null이면 합치지 않음)
+  function summary(data, lines, market, bonuses, opt) {
+    const bo = bonus(data, bonuses);
+    let slots = 0, weight = 0, base = 0, cost = 0, count = 0;
+    const noPrice = [], noCost = [];
+    lines.filter(l => l.qty > 0).forEach(l => {
+      count += l.qty;
+      slots += slotsFor(l.qty, l.item.stack);
+      weight += l.qty * l.item.weight;
+      if (l.price === null) noPrice.push(l.item.name); else base += l.price * l.qty;
+      const c = itemCost(data, l.item, market);
+      if (c.cost === null) noCost.push(l.item.name); else cost += c.cost * l.qty;
+    });
+    const used = count > 0 && bo.guarantee.id !== "none";
+    const instant = used ? (bo.guarantee.instant || 0) : 0;
+    const ducats = base * bo.multiplier + instant;
+    const guaranteeGold = used ? opt.guaranteePrice : 0; // 가격 미입력이면 null
+    const known = opt.rate !== null && guaranteeGold !== null && !noPrice.length && !noCost.length;
+    const gold = opt.rewardGold || 0;
+    return {
+      count, slots, weight, base, ducats, cost, guaranteeGold, noPrice, noCost,
+      profit: known ? ducats * opt.rate + gold - cost - guaranteeGold : null,
+      guaranteeGain: used && opt.rate !== null && guaranteeGold !== null
+        ? (base * (bo.multiplier - bo.withoutGuarantee) + instant) * opt.rate - guaranteeGold : null
+    };
+  }
+
+  // 장보기 목록: 만들기로 정한 재료는 하위 재료까지 풀어서 합침
+  function shopping(data, lines, market) {
+    const need = {};
+    lines.filter(l => l.qty > 0).forEach(l =>
+      Object.entries(l.item.mats).forEach(([m, n]) => { need[m] = (need[m] || 0) + n * l.qty; }));
+    const out = { buy: {}, craft: {}, own: {} };
+    function add(name, qty, visiting) {
+      const r = material(data, name, market, visiting);
+      const canCraft = data.recipes[name] && !visiting.includes(name);
+      const method = r.method === "craft" && !canCraft ? "buy" : r.method;
+      out[method][name] = (out[method][name] || 0) + qty;
+      if (method === "craft") {
+        const rate = market.rates[name] === undefined ? 100 : market.rates[name];
+        if (rate <= 0) return;
+        Object.entries(data.recipes[name].mats).forEach(([m, n]) =>
+          add(m, n * qty / (rate / 100), visiting.concat(name)));
+      }
+    }
+    Object.entries(need).forEach(([m, n]) => add(m, n, []));
+    Object.values(out).forEach(group =>
+      Object.keys(group).forEach(k => { group[k] = Math.ceil(group[k] - 1e-9); }));
+    return { need, ...out };
+  }
+
+  // 이동 속도: 의상 세공과 알파카 로브는 큰 쪽만, 나머지는 더함
+  function speed(data, s) {
+    let pct = Math.max(s.outfit || 0, s.robe ? data.robeSpeed : 0);
+    data.speedBuffs.forEach(b => { if (s[b.id]) pct += b.pct; });
+    return pct;
+  }
+
+  return { itemsOf, capacity, material, itemCost, bonus, bestLoad, summary, shopping, speed, slotsFor };
+})();
