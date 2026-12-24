@@ -66,5 +66,11 @@ check("장보기는 하위 재료까지 풀기", shop.buy, { "최고급 가죽":
 
 check("이동 속도: 의상 15와 로브 20 중 큰 쪽 + 포션 10", C.speed(D, { outfit: 15, robe: true, potion: true }), 30);
 
+const need = C.needs(D, [{ item: { mats: { "건초 더미": 2 } }, qty: 3 }]);
+check("필요한 재료: 건초 더미 6개와 그 하위 재료", [need["건초 더미"], need["못쓰게 된 밀 이파리"]], [6, 120]);
+check("싼 것부터 3개: 100 하나와 200 둘 = 평균 167", C.buyPrice([{ price: 200, count: 5 }, { price: 100, count: 1 }], 3), { price: 167, enough: true });
+check("매물이 모자라면 알려 줌", C.buyPrice([{ price: 100, count: 1 }], 3), { price: 100, enough: false });
+check("매물이 없으면 모름", C.buyPrice([], 3), null);
+
 total.textContent = bad ? "실패 " + bad + "개, 통과 " + ok + "개" : "모두 통과 (" + ok + "개)";
 </script></body></html>

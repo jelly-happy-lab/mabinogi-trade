@@ -16,6 +16,7 @@
     bonus: { mastery: 15, harmony: null, william: null, other: null, guarantee: "none", double: false },
     guaranteePrice: {},
     speed: { outfit: null, robe: false, potion: false, shoes: false, ship: false },
+    auto: {},  // 경매장에서 받은 시세와 받은 시각. 직접 넣은 시세는 여기에 없음
     prices: {}, modes: {}, rates: {}, // 재료 시세, 사기/만들기 선택, 제작 성공률
     sell: {},  // "목적지|교역품" 별 판매 시세
     left: {},  // 이번 주 남은 교환 횟수
@@ -30,6 +31,8 @@
       else Object.assign(S[k], saved[k]);
     });
   } catch (e) { S = defaults(); }
+  // 넥슨 데이터는 30일 안에 새로 받아야 해서, 오래된 자동 시세는 비움
+  Object.keys(S.auto).forEach(n => { if (Date.now() - S.auto[n] > 30 * 864e5) { delete S.auto[n]; delete S.prices[n]; } });
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; }
   }
@@ -137,7 +140,7 @@
     const { main, sub } = materialNames();
     const row = (n, i) => {
       const r = D.recipes[n];
-      return `<tr><td class="name">${n}${r ? `<small>${r.skill}: ${Object.entries(r.mats).map(([m, c]) => `${m} ${c}`).join(", ")}</small>` : ""}</td>
+      return `<tr><td class="name">${n}${r ? `<small>${r.skill}: ${Object.entries(r.mats).map(([m, c]) => `${m} ${c}`).join(", ")}</small>` : ""}<small data-when="${n}"></small></td>
         <td class="num">${num("prices", n, n + " 경매장 시세")}</td>
         <td class="num" data-craft="${n}"></td>
         <td>${r ? num("rates", n, n + " 제작 성공률", 100) : ""}</td>
@@ -146,8 +149,9 @@
         <td class="pick" data-pick="${n}"></td></tr>`;
     };
     const table = names => `<div class="scroll"><table><thead><tr><th>재료</th><th class="num">경매장 시세</th><th class="num">만드는 값</th><th>성공률 %</th><th>구하는 방법</th><th>계산 결과</th></tr></thead><tbody>${names.map(row).join("")}</tbody></table></div>`;
-    $("mats").innerHTML = `<div class="head"><h2>재료: 만들까, 살까</h2></div>
-      ${main.length ? `<p class="hint">1개 가격을 골드로 넣어 주세요. '직접 모음'은 공짜가 아니라 경매장에 팔았다면 받을 돈으로 계산해요. 공짜로 보려면 시세에 0을 넣으면 돼요. 성공률을 비우면 100%예요.</p>
+    $("mats").innerHTML = `<div class="head"><h2>재료: 만들까, 살까</h2>${main.length ? `<button type="button" data-act="market">경매장 시세 불러오기</button>` : ""}</div>
+      <p id="marketMsg" role="status"></p>
+      ${main.length ? `<p class="hint">1개 가격을 골드로 넣어 주세요. '직접 모음'은 공짜가 아니라 경매장에 팔았다면 받을 돈으로 계산해요. 공짜로 보려면 시세에 0을 넣으면 돼요. 경매장에서 불러오면 남은 횟수를 모두 교환할 만큼 싼 것부터 샀을 때의 평균 가격이 들어가요. 성공률을 비우면 100%예요.</p>
       <h3>교환에 필요한 재료</h3>${table(main)}
       ${sub.length ? `<h3>직접 만들 때 드는 재료</h3>${table(sub)}` : ""}
       <h3>이번 짐의 준비 목록</h3><div id="shopping" class="lists"></div>` : ""}`;
@@ -181,6 +185,7 @@
       if (D.recipes[n]) put("data-craft", n, r.craft === null ? "재료 시세 필요" : fmt(r.craft)); else put("data-craft", n, "");
       put("data-pick", n, r.cost === null ? "" : { buy: "사기", craft: "만들기", own: "직접 모음" }[r.method] + " " + fmt(r.cost));
     });
+    names.main.concat(names.sub).forEach(n => put("data-when", n, S.auto[n] ? "경매장 " + new Date(S.auto[n]).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : ""));
     refreshResult(M);
     save();
     notice();
@@ -219,7 +224,8 @@
     const facts = [["sum", amount], ...fit.map(f => ["sum " + f[0], f[1]])];
     if (!R.count) facts.push(["start", "아래에 시세를 넣고 '자동으로 채우기'를 눌러 보세요."]);
     if (R.count && showProfit) facts.push(["", `판매 ${fmt(R.ducats)}두카트`]);
-    if (R.count) facts.push(["", `재료비 ${fmt(R.cost)}골드`]);
+    // 시세를 모르는 재료가 있으면 공짜로 보이지 않게 알려 줌
+    if (R.count) facts.push(["", !R.noCost.length ? `재료비 ${fmt(R.cost)}골드` : R.cost ? `재료비 ${fmt(R.cost)}골드 + 시세 모르는 재료` : "재료 시세 필요"]);
     if (R.count && gid !== "none") facts.push(["", R.guaranteeGold === null ? "보증서 가격 필요" : `보증서 ${fmt(R.guaranteeGold)}골드`]);
     if (R.count && S.top.rewardGold) facts.push(["", `함께 받는 골드 ${fmt(S.top.rewardGold)}`]);
     if (perHour) facts.push(["", "1시간에 " + (showProfit ? fmt(R.profit * perHour) + "골드" : fmt(R.ducats * perHour) + "두카트")]);
@@ -283,6 +289,38 @@
     m.textContent = (rate === null ? "판매 두카트가 가장 큰 짐으로 채웠어요." : "차익이 가장 큰 짐으로 채웠어요.") + (skipped.length ? " 시세가 없어 뺀 것: " + skipped.join(", ") : "");
   }
 
+  // 재료 시세를 경매장에서 받아 옴. 직접 넣은 시세는 바꾸지 않음
+  let loading = false;
+  async function loadPrices() {
+    if (loading) return;
+    loading = true;
+    const say = t => { if ($("marketMsg")) $("marketMsg").textContent = t; };
+    const { main, sub } = materialNames(), all = main.concat(sub), none = [], few = [];
+    const mine = all.filter(n => S.prices[n] !== undefined && !S.auto[n]);
+    const todo = all.filter(n => !mine.includes(n) && !(Date.now() - S.auto[n] < 6e5)); // 10분 안에 받은 것은 그대로
+    const need = C.needs(D, items().map(i => ({ item: i, qty: leftOf(i) || i.limit })));
+    let done = 0, stop = "";
+    for (const n of todo) {
+      say(`경매장 시세를 받고 있어요. ${done + none.length + 1} / ${todo.length}`);
+      try {
+        const r = C.buyPrice((await AUCTION.exact(n)).map(i => ({ price: i.auction_price_per_unit, count: i.item_count })), need[n]);
+        // 받는 동안 직접 넣었다면 그 값을 지킴
+        if (S.prices[n] !== undefined && !S.auto[n]) continue;
+        if (!r) { none.push(n); continue; }
+        S.prices[n] = r.price; S.auto[n] = Date.now(); done++;
+        if (!r.enough) few.push(n);
+      } catch (e) {
+        if (e.code === "OPENAPI00003" || e.code === "OPENAPI00004") { none.push(n); continue; }
+        stop = e.message; break;
+      }
+    }
+    loading = false;
+    buildMats(); refresh();
+    say([stop, done ? `${done}개 재료의 시세를 넣었어요.` : !todo.length ? "새로 받을 시세가 없어요. 받은 지 10분이 안 됐거나 직접 넣은 시세예요." : "",
+      mine.length && todo.length ? `직접 넣은 시세 ${mine.length}개는 그대로 뒀어요.` : "",
+      few.length ? "매물이 모자란 재료: " + few.join(", ") + "." : "", none.length ? "매물을 찾지 못한 재료: " + none.join(", ") + "." : ""].filter(Boolean).join(" "));
+  }
+
   document.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -294,6 +332,7 @@
     }
     if (b.dataset.act === "snow") { S.top.snow = !snowing(); weather(); save(); }
     if (b.dataset.act === "fill") fill();
+    if (b.dataset.act === "market") loadPrices();
     if (b.dataset.act === "clear") { items().forEach(i => { S.qty[i.key] = 0; }); buildGoods(); refresh(); }
     if (b.dataset.act === "done") {
       items().forEach(i => { S.left[i.key] = Math.max(0, leftOf(i) - qtyOf(i)); S.qty[i.key] = 0; });
@@ -324,6 +363,7 @@
         // 이름으로 저장하는 목록은 빈칸이면 지우고, 고정 설정은 null 로 둠
         if (v === null && !(k in defaults()[g])) delete S[g][k]; else S[g][k] = v;
       } else S[g][k] = NUMBER_SELECTS.includes(k) ? Number(el.value) : el.value;
+      if (g === "prices") delete S.auto[k]; // 직접 고친 시세
       if (k === "guarantee") buildGuarantee();
       if (k === "dest") buildGoods();
     } else return;

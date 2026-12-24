@@ -99,11 +99,11 @@ input:disabled, select:disabled { background: #f8f4fa; color: var(--soft); borde
 .checks { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; }
 .checks label { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; }
 input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
-button { font: inherit; min-height: 38px; padding: 5px 14px; border: 0; border-radius: 12px; background: #f5eef8; color: var(--ink); cursor: pointer; }
-button:hover { background: #eadcf0; }
+button, .button { display: inline-block; text-decoration: none; font: inherit; min-height: 38px; padding: 5px 14px; border: 0; border-radius: 12px; background: #f5eef8; color: var(--ink); cursor: pointer; }
+button:hover, .button:hover { background: #eadcf0; }
 button.main { flex: none; background: var(--ink); color: #fff; font-weight: 700; }
 button.main:hover { background: #2f1947; }
-button.quiet { background: #ffffffb3; }
+.quiet { background: #ffffffb3; }
 .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ---------- 표 ---------- */
@@ -127,6 +127,17 @@ td select { width: 128px; }
 .lists li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 
 #hero .main, #hero .quiet { min-height: 48px; padding-inline: 20px; }
+#hero a { line-height: 38px; }
+
+/* ---------- 경매장 ---------- */
+a { color: inherit; }
+.search { display: flex; gap: 8px; max-width: 560px; margin: 10px 0; }
+.keybox { background: #f8f4fa; border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; }
+.keybox ol { margin: 8px 0; padding-left: 20px; }
+.fav { display: inline-flex; } .fav button:first-child { border-radius: 12px 0 0 12px; padding-right: 6px; } .fav button:last-child { border-radius: 0 12px 12px 0; padding-inline: 8px 12px; }
+#searchMsg, #marketMsg { margin: 10px 0; } #searchMsg:empty, #marketMsg:empty { margin: 0; }
+#found details { font-weight: 400; font-size: 13px; color: var(--soft); } #found details ul { margin: 4px 0; padding-left: 18px; }
+.more { margin-top: 12px; }
 
 @media (max-width: 700px) {
   .in { padding-inline: 16px; }

@@ -181,5 +181,26 @@ window.CALC = (function () {
     return pct;
   }
 
-  return { itemsOf, capacity, material, itemCost, bonus, bestLoad, summary, shopping, speed, slotsFor };
+  // 이 교역품들을 교환할 때 재료가 몇 개 필요한지. 직접 만들 때 드는 하위 재료도 셈
+  function needs(data, lines) {
+    const out = {};
+    const walk = (name, n, seen) => {
+      out[name] = (out[name] || 0) + n;
+      if (data.recipes[name] && !seen.includes(name)) Object.entries(data.recipes[name].mats).forEach(([m, c]) => walk(m, n * c, seen.concat(name)));
+    };
+    lines.forEach(l => Object.entries(l.item.mats).forEach(([m, c]) => walk(m, l.qty * c, [])));
+    return out;
+  }
+
+  // 싼 매물부터 필요한 만큼 샀을 때의 1개 가격. listings = [{ price, count }]
+  function buyPrice(listings, need) {
+    let rest = Math.max(1, need), sum = 0, got = 0;
+    listings.slice().sort((a, b) => a.price - b.price).forEach(l => {
+      const n = Math.min(rest, l.count);
+      sum += n * l.price; got += n; rest -= n;
+    });
+    return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
+  }
+
+  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, summary, shopping, speed, slotsFor };
 })();
