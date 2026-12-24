@@ -133,6 +133,7 @@
       </div>
       <p class="hint">골드 가치를 비워 두면 짐을 채울 때만 1두카트를 ${D.assumedRate}골드로 봐요.</p>
       <div class="checks">${check("bonus", "double", "교역 2배 이벤트")}</div>
+      <p class="hint" id="bonusText"></p>
       <h3>이동 속도와 등급</h3>
       <div class="fields">
         ${field("교역 의상 세공 효과 (%)", num("speed", "outfit", "교역 의상 세공 이동 속도 퍼센트", 100))}
@@ -286,7 +287,7 @@
       [over.length ? "bad" : "", `${fmt(R.slots)} / ${fmt(cap.slots * trips)}칸`],
       [over.length ? "bad" : "", `무게 ${fmt(R.weight)} / ${fmt(cap.weight * trips)}`]
     ];
-    $("money").innerHTML = `${unpriced && !showProfit ? "교환 재료 준비" : `${S.top.dest} ${what}`}<b>${amount}</b><p>${fit.map(span).join("")}</p>`;
+    $("money").innerHTML = `${unpriced && !showProfit ? "교환 재료 준비" : `${S.top.dest} ${what}`}<b>${what === "예상 시즌 두카트" ? amount.replace("두카트", "") : amount}</b><p>${fit.map(span).join("")}</p>`;
     // 무게는 첫 화면과 교역소 제목 줄에 있어서 뺌. 스크롤 위치와 상관없이 늘 같은 내용을 보여 줘서 줄이 흔들리지 않게 함
     const facts = [["", unpriced && !showProfit ? "교환 재료 " + amount : amount], ...fit.slice(0, -1).map(f => ["fit " + f[0], f[1]])];
     if (R.count && showProfit) facts.push(["", `판매 ${fmt(R.ducats)}두카트`]);
@@ -300,6 +301,8 @@
     $("numbers").innerHTML = facts.map(span).join("");
     $("errors").textContent = errors.join(" ");
     $("messages").innerHTML = msgs.map(m => `<p>${m}</p>`).join("");
+    const bn = bonuses(), parts = [["교역 마스터리", bn.mastery], ["펫 하모니", bn.harmony], ["윌리엄", bn.william], ["기타", bn.other], [g.name, g.pct]].filter(x => x[1]);
+    $("bonusText").textContent = `판매액과 받는 골드에 ${parts.map(x => `${x[0]} ${x[1]}%`).join(" + ") || "보너스 없음"}${parts.length > 1 ? ` = ${C.bonus(D, bn).pct}%` : ""}를 더해요.${g.instant ? ` 보증서는 ${fmt(g.instant)}두카트를 바로 더 줘요.` : ""}`.replace("보너스 없음를 더해요", "더하는 보너스가 없어요");
     $("loadSummary").textContent = `${D.transports.find(t => t.id === S.load.transport).name}, ${cap.slots}칸, 무게 ${fmt(cap.weight)}, 판매 보너스 +${C.bonus(D, bonuses()).pct}%${S.bonus.double ? ", 2배 이벤트" : ""}`;
 
     // 수레 위 상자: 풍경에 나오는 교역소의 짐을 높은 티어부터 한 칸에 하나씩
