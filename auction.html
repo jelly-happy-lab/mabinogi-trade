@@ -14,8 +14,7 @@
       <h1>알파카 상단</h1>
       <nav><a href="index.html">물물교역</a><a href="auction.html" aria-current="page">경매장</a></nav>
     </div>
-    <form id="searchForm" class="search"><input id="word" type="search" list="known" autocomplete="off" aria-label="아이템 이름" placeholder="아이템 이름"><button class="main">검색</button></form>
-    <datalist id="known"></datalist>
+    <form id="searchForm" class="search"><div class="combo"><input id="word" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tips" aria-label="아이템 이름" placeholder="아이템 이름"><ul id="tips" role="listbox" aria-label="아이템 이름 추천" hidden></ul></div><button class="main">검색</button></form>
   </div>
 </header>
 <main class="in">
@@ -23,6 +22,7 @@
   <div id="keyBox"></div>
   <p id="searchMsg" role="status"></p>
   <div id="filters" class="fields" hidden>
+    <label class="field">아이템<select id="name"></select></label>
     <label class="field">정렬<select id="sort"><option value="price">낮은 가격순</option><option value="total">낮은 합계순</option><option value="end">마감 임박순</option></select></label>
     <label class="field">분류<select id="kind"></select></label>
     <label class="field">최대 개당 가격<input id="max" inputmode="numeric" autocomplete="off"></label>

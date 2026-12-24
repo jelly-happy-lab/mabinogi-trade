@@ -25,14 +25,14 @@
 <div id="strip">
   <div class="in"><div id="numbers" aria-live="polite"></div><button type="button" class="main" data-act="tier">상위 티어부터 채우기</button></div>
   <div id="errors" class="in" role="alert"></div>
+  <div id="tabs" class="in" role="group" aria-label="화면 선택"></div>
 </div>
 <main class="in">
   <p id="notice" hidden></p>
-  <section id="route"></section>
-  <section id="load"></section>
-  <section id="goods"></section>
-  <section id="prep"></section>
-  <section id="mats"></section>
+  <div data-page="goods"><section id="route"></section><section id="goods"></section></div>
+  <div data-page="prep" hidden><section id="prep"></section></div>
+  <div data-page="mats" hidden><section id="mats"></section></div>
+  <div data-page="load" hidden><section id="load"></section></div>
 </main>
 <footer class="in">비공식 도구입니다. 게임 수치는 2026년 12월 기준이며, 입력값은 이 브라우저에만 저장돼요. Data based on NEXON Open API</footer>
 <script src="js/data.js"></script>

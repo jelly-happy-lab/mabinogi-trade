@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
-<script src="js/data.js"></script><script src="js/calc.js"></script>
+<script src="js/data.js"></script><script src="js/calc.js"></script><script src="js/auction.js"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -66,6 +66,12 @@ const pick = (rows, f) => Object.fromEntries(rows.filter(r => r.method !== "craf
 check("준비 목록은 하위 재료까지 풀기", pick(C.prep(D, bait, both, {}), "need"), { "최고급 가죽": 3, "못쓰게 된 밀 이파리": 60 });
 check("건초 더미 1개가 있으면 2개분만 준비", pick(C.prep(D, bait, both, { "건초 더미": 1 }), "short"), { "최고급 가죽": 2, "못쓰게 된 밀 이파리": 40 });
 check("시세를 몰라도 만들 수 있으면 만들기", C.prep(D, bait, mk({}), {})[0].method, "craft");
+const two = [{ item: { post: "a", postName: "A", name: "가", mats: { "빵": 1 } }, qty: 2 }, { item: { post: "b", postName: "B", name: "나", mats: { "빵": 1 } }, qty: 3 }];
+check("교역소별: 두 곳에 드는 재료는 앞 교역소부터 채움", C.byPost(two, { "빵": 3 }).map(g => [g.rows[0].need, g.rows[0].short, g.rows[0].upto]), [[2, 0, 2], [3, 2, 5]]);
+const A = AUCTION;
+check("롱소드는 띄어 쓴 이름도 검색", A.spellings("롱소드").keywords, ["롱소드", "롱,소드", "롱소,드"]);
+check("롱 소드는 붙여 쓴 이름도 검색", A.spellings("롱 소드").keywords, ["롱,소드", "롱소드"]);
+check("색상 네 가지 형식", ["255,120,30", "R:255 G:120 B:30", "#FF781E", "0xFFFF781E"].map(v => A.colorOf({ option_type: "아이템 색상", option_sub_type: "파트 A", option_value: v })), ["rgb(255,120,30)", "rgb(255,120,30)", "#ff781e", "#ff781e"]);
 check("높은 티어부터: 6티어 2개, 남은 칸에 5티어", C.tierLoad([{ key: "a", tier: 5, max: 9, stack: 5, weight: 30 }, { key: "b", tier: 6, max: 2, stack: 2, weight: 35 }], { slots: 2, weight: 200 }), { b: 2, a: 4 });
 
 check("이동 속도: 의상 15와 로브 20 중 큰 쪽 + 포션 10", C.speed(D, { outfit: 15, robe: true, potion: true }), 30);

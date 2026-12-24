@@ -56,24 +56,36 @@ window.AUCTION = (function () {
   const optionValue = o => [[o.option_value, o.option_value2].filter(v => v !== null && v !== undefined && v !== "").join(" ~ "), o.option_desc].filter(Boolean).join(" ");
   const optionText = o => [o.option_type, o.option_sub_type, optionValue(o)].filter(Boolean).join(" ");
 
-  // 색상 옵션이면 화면에 칠할 색을 돌려줌. "255,120,30" 과 "#FF781E", "0xFFFF781E" 를 알아봄
+  // 색상 옵션이면 화면에 칠할 색을 돌려줌. "255,120,30", "R:255 G:120 B:30", "#FF781E", "0xFFFF781E" 를 알아봄
   function colorOf(o) {
     if (!/색상/.test(`${o.option_type} ${o.option_sub_type}`)) return null;
-    const t = String(o.option_value || "").trim();
-    const rgb = t.match(/^\D*(\d{1,3})\s*[,:/ ]\s*(\d{1,3})\s*[,:/ ]\s*(\d{1,3})\D*$/);
+    const t = [o.option_value, o.option_value2, o.option_desc].filter(v => v !== null && v !== undefined).join(" ");
+    const rgb = t.match(/(?:^|[^0-9a-z#])(\d{1,3})(?:\s*[,:/]\s*|\s+)(?:G\s*:?\s*)?(\d{1,3})(?:\s*[,:/]\s*|\s+)(?:B\s*:?\s*)?(\d{1,3})(?![0-9a-z])/i);
     if (rgb && rgb.slice(1).every(n => n <= 255)) return `rgb(${rgb.slice(1).map(Number).join(",")})`;
-    const hex = t.match(/^(?:#|0x)?(?:[0-9a-f]{2})?([0-9a-f]{6})$/i);
+    const hex = t.match(/(?:#|0x|^|[^0-9a-z])(?:[0-9a-f]{2})?([0-9a-f]{6})(?![0-9a-z])/i);
     return hex ? "#" + hex[1].toLowerCase() : null;
   }
+
+  /*
+    넥슨 검색은 띄어쓰기까지 같아야 찾으므로, 다르게 띄어 쓴 검색어도 함께 만듦
+    "롱소드" -> 롱소드 / 롱,소드 / 롱소,드     "롱 소드" -> 롱,소드 / 롱소드
+  */
+  function spellings(text) {
+    const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean), out = [words.join(",")];
+    if (words.length === 1 && /^[가-힣]{3,7}$/.test(words[0])) for (let n = 1; n < words[0].length; n++) out.push(words[0].slice(0, n) + "," + words[0].slice(n));
+    if (words.length === 2 || words.length === 3) out.push(words.join(""));
+    return { words, keywords: out };
+  }
+  const squash = t => String(t || "").replace(/\s+/g, "").toLowerCase();
 
   // 받아 온 매물 안에서 거르기. 옵션은 띄어 쓴 말이 모두 든 한 줄이 있어야 함
   function filter(list, f) {
     const words = f.option.toLowerCase().split(/\s+/).filter(Boolean);
     const sort = { price: i => i.auction_price_per_unit, total: i => i.auction_price_per_unit * i.item_count, end: i => +new Date(i.date_auction_expire) }[f.sort];
-    return list.filter(i => (!f.kind || i.auction_item_category === f.kind) && (f.max === null || i.auction_price_per_unit <= f.max)
+    return list.filter(i => (!f.name || i.item_name === f.name) && (!f.kind || i.auction_item_category === f.kind) && (f.max === null || i.auction_price_per_unit <= f.max)
       && (!words.length || (i.item_option || []).some(o => { const t = optionText(o).toLowerCase(); return words.every(w => t.includes(w)); })))
       .sort((a, b) => sort(a) - sort(b));
   }
 
-  return { call, exact, filter, optionValue, colorOf, load, store, KEY, hasKey: () => !!load(KEY) };
+  return { call, exact, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
 })();

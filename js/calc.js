@@ -178,6 +178,28 @@ window.CALC = (function () {
     return Object.values(rows);
   }
 
+  /*
+    교역소마다 내야 하는 재료. 앞 교역소부터 가진 재료를 나눠 씀
+    upto: 이 교역소까지 다 내려면 가지고 있어야 하는 개수, before: 바로 앞 교역소까지의 개수
+  */
+  function byPost(lines, have) {
+    const used = {}, posts = [];
+    lines.filter(l => l.qty > 0).forEach(l => {
+      let g = posts.find(x => x.id === l.item.post);
+      if (!g) posts.push(g = { id: l.item.post, title: l.item.postName, rows: [] });
+      Object.entries(l.item.mats).forEach(([name, n]) => {
+        let r = g.rows.find(x => x.name === name);
+        if (!r) g.rows.push(r = { name, need: 0, uses: [] });
+        r.need += n * l.qty; r.uses.push(l.item.name);
+      });
+    });
+    posts.forEach(g => g.rows.forEach(r => {
+      r.before = used[r.name] || 0; r.upto = used[r.name] = r.before + r.need;
+      r.short = r.need - Math.min(r.need, Math.max(0, (have[r.name] || 0) - r.before));
+    }));
+    return posts;
+  }
+
   // 높은 티어부터 실을 수 있는 만큼 채움. list = [{ key, tier, price, max, stack, weight }]
   function tierLoad(list, cap) {
     let slots = cap.slots, weight = cap.weight;
@@ -218,5 +240,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, tierLoad, summary, prep, speed, slotsFor };
+  return { itemsOf, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, tierLoad, summary, prep, byPost, speed, slotsFor };
 })();
