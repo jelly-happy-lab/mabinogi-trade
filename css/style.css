@@ -162,13 +162,13 @@ a { color: inherit; }
 .fav { display: inline-flex; } .fav button:first-child { border-radius: 12px 0 0 12px; padding-right: 6px; } .fav button:last-child { border-radius: 0 12px 12px 0; padding-inline: 8px 12px; }
 #searchMsg, #marketMsg { margin: 10px 0; } #searchMsg:empty, #marketMsg:empty { margin: 0; }
 .fav svg { vertical-align: -1px; }
-#favs { align-items: center; margin-top: 18px; } #favs .hint { margin: 0; }
+#favs { align-items: center; margin-top: 18px; } #favs .hint, #recent .hint { margin: 0; } #recent { align-items: center; } #recent:not(:empty) { margin-top: 8px; }
 .keybox h2 { font-size: 18px; }
 /* 열 너비를 고정해서 내용이 바뀌어도 칸이 움직이지 않음 */
 .market-area { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; margin-top: 18px; }
 .market .num { width: 130px; } .market .cnt { width: 70px; } .market .end { width: 110px; }
 .market tr[data-row] { cursor: pointer; } .market tr[data-row]:hover { background: #fbf8fc; } .market tr.on { background: #f5eef8; }
-.market td:first-child { padding-left: 8px; }
+.market td { padding-block: 8px; vertical-align: middle; } .market td:first-child { padding-left: 8px; }
 .pickrow { background: none; padding: 0; text-align: left; font-weight: 600; min-height: 30px; } .pickrow:hover { background: none; }
 #detail { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
 #detail.open { background: #f8f4fa; border-radius: 14px; padding: 16px 18px; }

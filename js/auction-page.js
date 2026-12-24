@@ -55,10 +55,25 @@
   }
 
   const say = (text, bad) => { $("searchMsg").textContent = text; $("searchMsg").className = bad ? "loss" : ""; };
+  /*
+    최근 검색: 넥슨 자료가 10분쯤 늦으므로 10분 안에 다시 보는 검색은 조회하지 않고 받은 결과를 그대로 씀
+    { 검색어: { found, cursors, good: 결과가 있던 검색어, t } }  이 창을 닫으면 사라짐
+  */
+  const recent = new Map(), KEEP = 6e5;
+  const fresh = w => recent.has(w) && Date.now() - recent.get(w).t < KEEP;
+  function remember(good) {
+    recent.delete(word);
+    recent.set(word, { found, cursors, good, t: Date.now() });
+    if (recent.size > 8) recent.delete(recent.keys().next().value);
+  }
+  const clock = t => new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+
   function drawFavs() {
     $("favs").innerHTML = (favs.length ? `<span class="hint">즐겨찾기</span>` : "")
       + favs.map(f => `<span class="fav"><button type="button" data-word="${esc(f)}">${esc(f)}</button><button type="button" data-unfav="${esc(f)}" aria-label="${esc(f)} 즐겨찾기 삭제">${cross}</button></span>`).join("")
       + (word && !favs.includes(word) ? `<button type="button" class="text" data-fav="${esc(word)}">"${esc(word)}" 즐겨찾기 추가</button>` : "");
+    const past = [...recent.keys()].filter(w => !favs.includes(w)).reverse();
+    $("recent").innerHTML = past.length > 1 || past.some(w => w !== word) ? `<span class="hint">최근 검색</span>` + past.map(w => `<button type="button" class="seg" data-word="${esc(w)}" aria-pressed="${w === word}">${esc(w)}</button>`).join("") : "";
   }
 
   function left(iso) {
@@ -103,7 +118,7 @@
     $(id).innerHTML = `<option value="">전체 (${fmt(found.length)})</option>` + [...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `<option value="${esc(k)}"${k === value ? " selected" : ""}>${esc(k)} (${fmt(c)})</option>`).join("");
   }
 
-  async function search(text, more) {
+  async function search(text, more, again) {
     const { words, keywords } = A.spellings(text);
     if (busy) return;
     if (!words.length) return say("아이템 이름을 입력해 주세요.", true);
@@ -111,14 +126,18 @@
     busy = true;
     drawTips(false);
     if (!more) { word = text.trim(); found = []; cursors = []; picked = null; shown = 50; $("word").value = word; $("max").value = $("option").value = ""; $("kind").innerHTML = $("name").innerHTML = ""; drawFavs(); draw(); }
-    say("조회 중");
-    const todo = more ? cursors : keywords.map(keyword => ({ keyword })), rest = [];
+    const kept = recent.get(word), reuse = !more && !again && fresh(word);
+    if (!reuse) say("조회 중");
+    // 전에 찾은 검색어는 결과가 있던 띄어쓰기만 다시 조회함
+    const todo = reuse ? [] : more ? cursors : (kept && kept.good.length ? kept.good : keywords).map(keyword => ({ keyword })), rest = [], good = more && kept ? kept.good.slice() : [];
+    if (reuse) { found = kept.found; rest.push(...kept.cursors); }
     let error = null;
     for (const q of todo) {
       if (error) { if (q.cursor) rest.push(q); continue; }
       try {
         const r = await A.call("keyword-search", q);
         found = found.concat(r.items);
+        if (r.items.length && !good.includes(q.keyword)) good.push(q.keyword);
         if (r.next) rest.push({ keyword: q.keyword, cursor: r.next });
       } catch (e) {
         // 띄어쓰기를 바꿔 본 검색어는 넥슨이 모르는 이름일 수 있어서 넘어감
@@ -127,6 +146,8 @@
       }
     }
     cursors = rest;
+    if (!reuse && !error) remember(good);
+    drawFavs();
     found.forEach(i => known.add(i.item_name));
     // 이름이 똑같은 아이템이 있으면 그것부터 보여 줌
     const same = found.find(i => A.squash(i.item_name) === A.squash(word));
@@ -135,7 +156,8 @@
     if (error) { say(error.message, true); if (error.code === "KEY" || error.code === "OPENAPI00005") keyBox(true); }
     else {
       keyBox();
-      say(found.length ? `매물 ${fmt(found.length)}건${cursors.length ? "까지 조회했어요. 더 저렴한 매물이 뒤에 있을 수 있어요." : ""}` : `"${word}" 매물이 없어요.`);
+      say(found.length ? `${clock(recent.get(word).t)} 조회, 매물 ${fmt(found.length)}건${cursors.length ? "까지 조회했어요. 더 저렴한 매물이 뒤에 있을 수 있어요." : ""}` : `"${word}" 매물이 없어요.`);
+      if (reuse) $("searchMsg").insertAdjacentHTML("beforeend", ` <button type="button" class="text" data-again="1">다시 조회</button>`);
     }
     busy = false;
     draw();
@@ -165,6 +187,7 @@
     if (d.key === "close") keyBox();
     if (d.key === "clear") { A.store(A.KEY, null); keyBox(); say("API 키를 삭제했어요."); }
     if (d.word) search(d.word);
+    if (d.again) search(word, false, true);
     if (d.fav) favs.push(d.fav);
     if (d.unfav) favs = favs.filter(f => f !== d.unfav);
     if (d.fav || d.unfav) { A.store(FAV, JSON.stringify(favs)); drawFavs(); }
