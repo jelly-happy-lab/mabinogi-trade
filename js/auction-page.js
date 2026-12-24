@@ -294,9 +294,9 @@
   $("filters").addEventListener("input", () => { shown = 50; draw(); });
 
   SCENE.place("pera");
-  // 물물교역 페이지에서 고른 눈 설정을 따라감
-  let snow = null;
-  try { snow = JSON.parse(A.load("mabi-trade-v1")).top.snow; } catch (e) { snow = null; }
-  SCENE.weather(SCENE.snowing(snow));
+  // 물물교역 페이지에서 고른 날씨를 따라감
+  let sky = "";
+  try { sky = JSON.parse(A.load("mabi-trade-v1")).top.weather || ""; } catch (e) { sky = ""; }
+  SCENE.weather(sky);
   drawFavs(); drawBrowse(); loadMarket().then(loadGear);
 })();

@@ -10,7 +10,7 @@
 
   // ---------- 저장 ----------
   const defaults = () => ({
-    top: { dest: "코르", grade: "ok", rate: null, minutes: null, snow: null },
+    top: { dest: "코르", grade: "ok", rate: null, minutes: null, weather: "" },
     posts: ["pera"],
     load: { transport: "alpaca", partner: "none", grandmaster: true, cover: false, extraSlots: null, extraWeight: null },
     bonus: { mastery: 15, harmony: null, william: null, other: null, guarantee: "imp2", double: false },
@@ -34,6 +34,9 @@
       if (Array.isArray(S[k])) { if (Array.isArray(saved[k])) S[k] = saved[k].filter(p => D.posts.some(x => x.id === p)); }
       else Object.assign(S[k], saved[k]);
     });
+    // 예전의 눈 켜기, 끄기 설정을 날씨로 옮김
+    if (saved && saved.top && typeof saved.top.snow === "boolean") S.top.weather = saved.top.snow ? "snow" : "clear";
+    delete S.top.snow;
     // 보증서 기본값이 "사용 안 함"이던 때의 저장값은 한 번만 새 기본값으로 바꿈
     if (saved && !(saved.prep || {}).base && S.bonus.guarantee === "none") S.bonus.guarantee = "imp2";
     // 예전에 채워 둔 짐은 직접 정한 것으로 보고 바꾸지 않음
@@ -109,11 +112,11 @@
       `<button type="button" data-post="${p.id}" aria-pressed="${S.posts.includes(p.id)}">${p.name}</button>`).join("") + `<button type="button" data-act="circuit">스카하 외 전체</button><button type="button" data-act="none">선택 해제</button>`;
     const card = (title, control) => `<label class="card"><span>${title}</span>${control}</label>`;
     $("setup").innerHTML = card(`운송수단 <i id="capText"></i>`, select("load", "transport", D.transports.map(t => [t.id, t.name]), "운송수단"))
-      + card("파트너", select("load", "partner", D.partners.map(p => [p.id, p.name]), "파트너"))
+      + card("파트너", `<b id="alone" hidden>알파카는 혼자 가요</b>` + select("load", "partner", D.partners.map(p => [p.id, p.name]), "파트너"))
       + `<label class="card tickcard"><span>그랜드마스터 상인</span><b><input type="checkbox" data-g="load" data-k="grandmaster"${S.load.grandmaster ? " checked" : ""}>+1칸, +100</b></label>`
       + card(`보증서 <i id="guaranteeText"></i>`, select("bonus", "guarantee", D.guarantees.map(g => [g.id, g.name]), "보증서"))
       + card("목적지", select("top", "dest", D.towns.map(t => [t, t]), "판매할 목적지"))
-      + `<button type="button" class="card" data-act="snow"><span>날씨</span><b id="snowText"></b></button>`;
+      + card("날씨", select("top", "weather", SCENE.WEATHER, "첫 화면 날씨"));
 
     $("load").innerHTML = `<div class="head"><h2>세부 설정</h2><span id="loadSummary"></span></div>
       <h3>적재량</h3>
@@ -192,7 +195,7 @@
   // 직접 정하지 않은 교역소의 짐을 최대 이익으로 채움. 시세나 설정이 바뀌면 다시 채움
   function autoFill() {
     const rate = S.top.rate === null ? D.assumedRate : S.top.rate, cap = C.capacity(D, S.load), ids = chosen().filter(id => !S.hand[id]);
-    const now = JSON.stringify([ids, S.top, S.load, S.bonus, S.left, S.sell, S.prices, S.modes, S.rates]);
+    const now = JSON.stringify([ids, S.top.dest, S.top.rate, S.load, S.bonus, S.left, S.sell, S.prices, S.modes, S.rates]);
     if (now === filled) return;
     filled = now;
     ids.forEach(id => {
@@ -208,7 +211,9 @@
     const put = (attr, key, html) => document.querySelectorAll(`[${attr}]`).forEach(e => { if (e.getAttribute(attr) === key) e.innerHTML = html; });
     const partner = document.querySelector('[data-k="partner"]');
     partner.disabled = !partnerOk();
-    partner.closest(".card").title = partnerOk() ? "" : "알파카 마차는 교역 파트너와 함께 쓸 수 없어요.";
+    partner.hidden = !partnerOk();
+    $("alone").hidden = partnerOk();
+    partner.closest(".card").classList.toggle("off", !partnerOk());
     document.querySelector('[data-k="william"]').disabled = !(partnerOk() && S.load.partner === "william");
     $("speedOut").textContent = "+" + C.speed(D, S.speed) + "%";
     document.querySelectorAll(".gainName").forEach(e => { e.textContent = rate === null ? "개당 골드 손익" : "개당 이익"; });
@@ -364,7 +369,7 @@
     const again = el && el.closest("#prep") && ["scope", "view", "pick", "ready"].find(a => a in el.dataset), value = again && el.dataset[again];
     const seg = (attr, list, now) => list.map(([id, t]) => `<button type="button" class="seg" data-${attr}="${id}" aria-pressed="${now === id}">${t}</button>`).join("");
     const row = r => { const c = D.recipes[r.name], mode = S.modes[r.name] || C.defaultMode(D, r.name), v = C.material(D, r.name, M), both = v.buy !== null && v.craft !== null; // 둘 다 알아야 추천
-      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><span>${r.name}</span></label>${c ? `<small>${S.prep.view === "skill" ? "" : c.skill + ": "}${recipeText(c)}</small>` : ""}${shopText(r.name)}<small>사용처: ${names3(r.uses)}</small></td>
+      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><i class="pic">${ICONS.of(r.name)}</i><span>${r.name}</span></label>${c ? `<small>${S.prep.view === "skill" ? "" : c.skill + ": "}${recipeText(c)}</small>` : ""}${shopText(r.name)}<small>사용처: ${names3(r.uses)}</small></td>
         <td class="num" data-l="필요"><span>${fmt(r.need)}</span></td>
         <td class="num" data-l="보유"><input inputmode="numeric" autocomplete="off" data-g="have" data-k="${r.name}" data-t="num" data-int="1" aria-label="${r.name} 보유 수량" value="${S.have[r.name] === undefined ? "" : fmt(S.have[r.name])}"></td>
         <td class="num" data-l="부족"><b>${r.short > 0 ? fmt(r.short) : "완료"}</b></td>
@@ -401,11 +406,7 @@
     $("notice").textContent = msgs.join(" ");
   }
 
-  const snowing = () => SCENE.snowing(S.top.snow);
-  function weather() {
-    SCENE.weather(snowing());
-    $("snowText").textContent = snowing() ? "눈 그치기" : "눈 내리기";
-  }
+  const weather = () => SCENE.weather(S.top.weather);
 
   // ---------- 버튼 ----------
   // 직접 넣은 판매 시세를 글로 복사. 모두가 함께 쓰는 시세(data.js 의 townPrices)를 만들 때 씀
@@ -536,7 +537,6 @@
       const to = [...document.querySelectorAll('#mats [data-g="prices"]')].find(e => e.dataset.k === d.toprice);
       if (to) { to.focus({ preventScroll: true }); to.scrollIntoView({ block: "center" }); }
     }
-    if (d.act === "snow") { S.top.snow = !snowing(); weather(); save(); }
     if (d.act === "copy") copySell(b);
     if (b.dataset.act === "tier") fillTier();
     if (b.dataset.act === "fill") fill();
@@ -584,6 +584,7 @@
       } else S[g][k] = NUMBER_SELECTS.includes(k) ? Number(el.value) : el.value;
       if (g === "qty") S.hand[k.split(":")[0]] = true;
       if (g === "prices") delete S.auto[k]; // 직접 고친 시세
+      if (k === "weather") weather();
       if (k === "guarantee") buildGuarantee();
       if (k === "dest") buildGoods();
     } else return;

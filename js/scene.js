@@ -33,16 +33,22 @@ window.SCENE = (function () {
     document.body.style.setProperty("--ground", LANDS[post].ground);
   }
 
-  // 눈: 따로 고르지 않았으면(null) 12월부터 2월까지 내림
-  const snowing = choice => choice === null || choice === undefined ? [11, 0, 1].includes(new Date().getMonth()) : choice;
+  /*
+    날씨: "" 계절 따라, clear 맑음, snow 눈, petal 꽃비
+    계절 따라: 12~2월은 눈, 3~5월은 꽃비, 나머지는 맑음
+  */
+  const WEATHER = [["", "계절 따라"], ["clear", "맑음"], ["snow", "눈"], ["petal", "꽃비"]];
+  const season = month => [11, 0, 1].includes(month) ? "snow" : [2, 3, 4].includes(month) ? "petal" : "clear";
 
-  // 눈송이는 매번 같은 자리에서 시작하도록 순서대로 정함
-  function weather(snowing) {
-    document.body.classList.toggle("winter", snowing);
-    document.getElementById("snow").innerHTML = snowing ? Array.from({ length: 60 }, (_, i) => {
-      const size = 3 + i % 4 * 2, time = 9 + i % 8;
-      return `<i style="left:${(i * 37 + 5) % 104 - 4}%;--rest:${(i * 53) % 95}%;width:${size}px;height:${size}px;animation-duration:${time}s;animation-delay:-${(i * 2.3) % time}s"></i>`;
-    }).join("") : "";
+  // 눈송이와 꽃잎은 매번 같은 자리에서 시작하도록 순서대로 정함
+  function weather(choice) {
+    const now = choice || season(new Date().getMonth()), petal = now === "petal";
+    document.body.classList.toggle("winter", now === "snow");
+    document.getElementById("snow").className = now;
+    document.getElementById("snow").innerHTML = now === "clear" ? "" : Array.from({ length: petal ? 34 : 60 }, (_, i) => {
+      const size = petal ? 9 + i % 3 * 3 : 3 + i % 4 * 2, time = 9 + i % 8;
+      return `<i style="left:${(i * 37 + 5) % 104 - 4}%;--rest:${(i * 53) % 95}%;--turn:${(i * 67) % 360}deg;width:${size}px;height:${petal ? size * .72 : size}px;animation-duration:${time}s;animation-delay:-${(i * 2.3) % time}s"></i>`;
+    }).join("");
   }
 
   // boxes = [{ tier, count }] 한 칸에 하나씩. slots = 최대 칸 수
@@ -60,5 +66,5 @@ window.SCENE = (function () {
     }).join("");
   }
 
-  return { cargo, weather, place, snowing };
+  return { cargo, weather, place, WEATHER, season };
 })();
