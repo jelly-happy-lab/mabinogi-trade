@@ -48,7 +48,7 @@
     if (pick && !rows.includes(pick)) pick = null;
     say(!o && !q ? "세공이나 인챈트 이름을 입력하거나 아래에서 골라 주세요." : `${when(gear.updated)} 기준, ${fmt(rows.length)}건${gear.missing.length ? `. 아직 모으지 못한 분류: ${gear.missing.join(", ")}` : ""}`);
     $("found").innerHTML = rows.length ? `<table class="market"><thead><tr><th>장비</th><th class="optcol">옵션</th><th class="num">최저가</th><th class="num cnt">매물</th></tr></thead><tbody>
-      ${rows.slice(0, more).map((i, n) => `<tr data-item="${n}"${i === pick ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === pick}">${esc(i.name)}</button></td><td class="optcol">${esc(i.opt)}${i.level ? ` <b>${i.level}</b>` : ""}</td><td class="num"><b>${fmt(i.min)}</b></td><td class="num cnt">${fmt(i.n)}</td></tr>`).join("")}</tbody></table>${rows.length > more ? `<div class="buttons more"><button type="button" data-more="rows">더 보기 (${fmt(rows.length - more)}건)</button></div>` : ""}`
+      ${rows.slice(0, more).map((i, n) => `<tr data-item="${n}"${i === pick ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === pick}">${esc(i.name)}</button><small class="under">${esc(i.opt)}${i.level ? " " + i.level : ""}</small></td><td class="optcol">${esc(i.opt)}${i.level ? ` <b>${i.level}</b>` : ""}</td><td class="num"><b>${fmt(i.min)}</b></td><td class="num cnt">${fmt(i.n)}</td></tr>`).join("")}</tbody></table>${rows.length > more ? `<div class="buttons more"><button type="button" data-more="rows">더 보기 (${fmt(rows.length - more)}건)</button></div>` : ""}`
       : o || q ? "<p>조건에 맞는 장비가 없어요.</p>" : "";
     drawItem();
   }

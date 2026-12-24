@@ -176,7 +176,7 @@ a { color: inherit; }
 /* 열 너비를 고정해서 내용이 바뀌어도 칸이 움직이지 않음 */
 .market-area { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; margin-top: 18px; }
 .market .num { width: 130px; } .market .cnt { width: 70px; } .market .end { width: 110px; } .market .kind { width: 150px; color: var(--soft); }
-.market .optcol { width: 230px; } #hot:empty { margin: 0; } #groups { margin: 8px 0 12px; }
+.market .optcol { width: 230px; } .market .under { display: none; } #hot:empty { margin: 0; } #groups { margin: 8px 0 12px; }
 input[type=search]::-webkit-search-cancel-button { display: none; }
 .market tr[data-row] { cursor: pointer; } .market tr[data-row]:hover { background: #fbf8fc; } .market tr.on { background: #f5eef8; }
 .market td { padding-block: 8px; vertical-align: middle; } .market td:first-child { padding-left: 8px; }
@@ -216,7 +216,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
   .group div:has(.acts) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } .group [data-fit] { order: 3; width: 100%; } .market thead th { top: 0; }
   #tabs { gap: 14px; } #tabs button { padding-inline: 0; font-size: 14px; }
   .compact #hero { height: 270px; } .compact .walker { width: 190px; } .compact .land { left: -520px; }
-  .market-area { display: block; } .market .sum, .market .kind { display: none; } .market .cnt { width: 56px; } .market .optcol { width: 104px; font-size: 13px; } .market .num { width: 96px; } .market .end { width: 88px; }
+  .market-area { display: block; } .market .sum, .market .kind { display: none; } .market .cnt { width: 56px; } .market .optcol { display: none; } .market .under { display: block; } .market .num { width: 96px; } .market .end { width: 88px; }
   #detail { position: static; } #detail.open { position: fixed; z-index: 4; inset: auto 0 0; max-height: 58vh; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px #43285f33; }
   .fields { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
   #numbers { gap: 0 14px; font-size: 13px; } #numbers .fit { display: none; } /* 칸과 무게는 교역소 제목 줄에 나옴 */
