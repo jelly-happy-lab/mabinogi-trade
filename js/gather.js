@@ -39,7 +39,7 @@
         return `<li class="${x.open ? "open" : ""}"><label class="tick"><input type="checkbox" data-rare="${r.name}"${S.pick.includes(r.name) ? " checked" : ""} aria-label="${r.name} 고르기"><i class="pic">${ICONS.of(r.name)}</i></label>
           <div><b>${r.name}</b>${need[r.name] ? `<em class="need">${fmt(need[r.name])}개 필요</em>` : ""}<small>${r.place}, ${r.skill}</small></div>
           <div class="day"><span>${parts.map(([a, b]) => `<i style="left:${a / 24 * 100}%;width:${(b - a) / 24 * 100}%"></i>`).join("")}<u></u></span><small>${String(r.from).padStart(2, "0")}:00 ~ ${String(r.to).padStart(2, "0")}:00</small></div>
-          <div class="left"><b data-wait="${r.name}"></b><small>${x.open ? "남음" : "뒤 시작"}</small></div></li>`; };
+          <div class="left"><b data-wait="${r.name}"></b><small>${x.open ? "남음" : "이후 시작"}</small></div></li>`; };
       const group = (title, l) => `<h2>${title}</h2>${l.length ? `<ol class="rare">${l.map(row).join("")}</ol>` : `<p class="hint">지금은 없어요.</p>`}`;
       box.innerHTML = group("지금 채집 가능", rows.filter(x => x.open)) + group("다음 순서", rows.filter(x => !x.open));
       document.querySelectorAll("[data-only]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.only === "1") === only)));
