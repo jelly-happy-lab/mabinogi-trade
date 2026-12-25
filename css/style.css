@@ -198,7 +198,8 @@ button:disabled { opacity: .45; cursor: default; }
 .card span { font-size: 12px; line-height: 16px; color: #56466a; white-space: nowrap; } .card i { font-style: normal; font-weight: 600; }
 .card b, .card select { height: 26px; min-height: 0; line-height: 26px; font-size: 15px; font-weight: 700; }
 .card b { display: flex; align-items: center; gap: 7px; } .card.off b { color: #56466a; font-weight: 500; }
-.card select { padding: 0 18px 0 0 !important; border: 0; border-radius: 4px; background-color: transparent !important; background-position: right 0 center !important; }
+/* 제목까지 덮어서 카드 어디를 눌러도 목록이 열림 */
+.card select { width: calc(100% + 24px); height: 58px; margin: -26px -12px -6px; padding: 26px 30px 6px 12px !important; border: 0; border-radius: 14px; background-color: transparent !important; background-position: right 12px top 33px !important; }
 #hero .main, #hero .quiet { min-height: 48px; padding-inline: 20px; }
 
 /* ---------- 판매처 비교 ---------- */
@@ -375,7 +376,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px
   .in { padding-inline: 16px; }
   #hero { height: clamp(520px, 100vh - 110px, 640px); }
   .row { gap: 0; } .chips { gap: 14px; padding: 10px 0 8px 4px; } .chips button { gap: 7px; min-height: 34px; font-size: 14px; } .chips svg { width: 26px; height: 26px; border-radius: 8px; } #tabs button { min-height: 46px; } #tabs { width: 100%; } #tools { width: 100%; padding: 12px 0; overflow-x: auto; scrollbar-width: none; } #tools button { flex: none; min-height: 34px; padding: 3px 11px; font-size: 14px; } .sidelist { margin: 0 -16px; padding: 6px 16px; } .items { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 74px; } .open .items { flex-wrap: wrap; overflow: visible; padding-right: 0; } .unfold { display: block; position: absolute; right: 0; bottom: 6px; min-height: 42px; padding: 0 16px 0 26px; border-radius: 0; background: linear-gradient(90deg, #fff0, #fff 22px) !important; font-size: 13px; font-weight: 600; } .open .unfold { position: static; margin: 4px auto 0; padding: 0 16px; } #sellSide { position: relative; } .ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; } .ledger dd { font-size: 17px; } .ledger .minus::before, .ledger .equal::before { display: none; } .notes li { line-height: 1.5; padding: 3px 0; }
-  #money { margin: 10px 0; } #setup { grid-template-columns: 1fr 1fr; gap: 6px; } .card { min-height: 52px; padding: 7px 10px 3px; }
+  #money { margin: 10px 0; } #setup { grid-template-columns: 1fr 1fr; gap: 6px; } .card { min-height: 52px; padding: 7px 10px 3px; } .card select { width: calc(100% + 20px); height: 52px; margin: -23px -10px -3px; padding: 23px 28px 3px 10px !important; background-position: right 10px top 30px !important; }
   .land { width: 1280px; left: -560px; }
   .walker { width: 91%; right: 5%; bottom: 3%; }
   .crate .count { display: none; }

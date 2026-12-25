@@ -3,8 +3,8 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><details id="all"><summary>검사 목록</summary><ol id="list"></ol></details>
-<script src="js/data.js?v=61"></script><script src="js/calc.js?v=61"></script>
-<script src="js/move.js?v=61"></script><script src="js/auction.js?v=61"></script><script src="tools/collect-core.js?v=61"></script><script src="js/icons.js?v=61"></script>
+<script src="js/data.js?v=63"></script><script src="js/calc.js?v=63"></script>
+<script src="js/move.js?v=63"></script><script src="js/auction.js?v=63"></script><script src="tools/collect-core.js?v=63"></script><script src="js/icons.js?v=63"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -99,6 +99,8 @@ check("시즌 재료 묶음: 박스와 그 재료도 들어감", ["산딸기 크
 const farm = { "블랙베리 주스": 9, "꽃무늬 원피스": 6, "천연 고무": 3, "강력 접착제": 3, "달콤 케이크": 3, "퓨어 블러썸 머리핀": 6, "방수 원단": 3, "석영 파우더": 3 }, sumOf = {};
 Object.entries(farm).forEach(([n, q]) => Object.entries(D.recipes["탈틴 농장 " + n].mats).forEach(([m, c]) => { const k = m.replace("탈틴 농장 ", ""); sumOf[k] = (sumOf[k] || 0) + q * c; }));
 check("농장 제작법: 유저 글의 2025년 12월 필요 작물 합계와 같음", sumOf, { "재스민": 21, "블랙베리": 12, "마법 거미줄": 15, "오크라": 3, "고무": 9, "붉은 배": 3, "석영": 9 });
+check("적철판 1개에 적철석 50개 (적철괴 10 x 적철석 5)", C.prep(D, [{ item: { key: "x", name: "x", mats: { "적철판": 1 } }, qty: 1 }], mk({}), {}).filter(r => r.name === "적철석").map(r => r.need), [50]);
+check("모든 기초 재료에 수급처가 있음", Object.keys(COLLECT.names(D, C).need).filter(n => !D.recipes[n] && !D.from[n] && !D.shop.includes(n) && !COLLECT.names(D, C).extra.has(n)), []);
 check("얻는 곳에 적은 이름이 모두 실제 재료", Object.keys(D.from).filter(n => !(n in COLLECT.names(D, C).need)), []);
 check("교역소 메뉴 그림이 모두 있음", ["all", ...D.posts.map(x => x.id)].filter(id => !ICONS.post(id)), []);
 check("모든 교역품에 그림이 있음", D.posts.flatMap(x => C.itemsOf(D, x.id)).filter(i => !ICONS.of(i.name)).map(i => i.name), []);

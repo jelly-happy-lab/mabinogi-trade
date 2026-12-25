@@ -399,7 +399,7 @@
     if (C.isSeason(D, r.name) && !S.modes[r.name]) { const p = S.prices[r.name]; return D.crops[r.name] ? D.crops[r.name] + "에서 수확" : p === undefined ? "직접 준비" : `구입 시 개당 ${fmt(p)}골드`; }
     const c = C.material(D, r.name, real()), link = n => `<button type="button" class="text" data-toprice="${n}">시세 입력</button>`;
     // 직접 준비: 드는 돈이 없으므로 살 때의 값만 참고로 보여 줌
-    if (S.top.supply === "own" && !S.modes[r.name]) return c.buy === null ? "직접 준비" : `구입 시 개당 ${fmt(c.buy)}골드${c.craft === null ? "" : `<br>재료 구입 후 제작 시 ${fmt(c.craft)}골드`}`;
+    if (S.top.supply === "own" && !S.modes[r.name]) return c.buy === null ? "직접 준비" : `구입 시 개당 ${fmt(c.buy)}골드${!c.craft ? "" : `<br>재료 구입 후 제작 시 ${fmt(c.craft)}골드`}`;
     if (!D.recipes[r.name]) return c.buy === null ? `구매가 미입력 ${link(r.name)}` : `구매가 ${fmt(c.buy)}`;
     if (c.craft === null) {
       const why = c.missing.length ? c.missing : [r.name];
