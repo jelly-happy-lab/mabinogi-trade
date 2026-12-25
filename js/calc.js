@@ -207,9 +207,11 @@ window.CALC = (function () {
   /*
     목적지 추천: 교역품 전부의 시세를 아는 마을끼리만 견줌. 기본 목적지(base)의 시세도 모두 알아야 추천함
     일부만 입력했을 때 우연히 채워진 마을을 추천하지 않게 하려는 것. 추천할 수 없으면 null
+    매월 바뀌는 6티어는 아직 시세가 하나도 없으면 빼고 견줌
   */
   function bestTown(data, items, priceAt, bonuses, base) {
-    const full = compare(data, items.map(item => ({ item, qty: item.limit })), priceAt, bonuses).filter(r => r.full);
+    const known = items.filter(i => !i.season || data.towns.some(t => priceAt(t, i) !== null));
+    const full = compare(data, known.map(item => ({ item, qty: item.limit })), priceAt, bonuses).filter(r => r.full);
     return full.some(r => r.town === base) ? full[0].town : null;
   }
 

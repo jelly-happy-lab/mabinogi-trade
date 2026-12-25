@@ -105,7 +105,7 @@ window.COLLECT = (function () {
   /*
     경매장 전체를 분류별로 받아 아이템별 최저가와 매물 수로 정리. 재료 시세도 함께 새로 계산함
     끝까지 받지 못한 분류는 지난 자료를 그대로 둠
-    market: { updated, pages, cats: [{ name, t }], items: [[이름, 분류 번호, 최저가, 매물 수, 총 개수]] }
+    market: { updated, pages, cats: [{ name, t }], items: [[이름, 분류 번호, 최저가, 매물 수, 총 개수, 등록가의 중간값]] }
     gear: { cats: [{ name, t }], names: [장비 이름], opts: ["종류|구분|값|설명"], rows: [[이름 번호, 분류 번호, 최저가, 매물 수, [옵션 번호], 색상 코드]] }
       옵션이 모두 같은 장비를 한 줄로 묶음. 색상은 그중 가장 싼 매물의 것
     dye: { t, names: [이름], rows: [[이름 번호, 색상 코드, 최저가, 매물 수]], other: [색을 읽지 못한 옵션 예시] }
@@ -132,8 +132,8 @@ window.COLLECT = (function () {
           used++;
           const r = await list({ auction_item_category: CATS[c] }, next);
           r.items.forEach(i => {
-            const k = label(i), g = got.get(k) || [k, c, Infinity, 0, 0];
-            g[2] = Math.min(g[2], i.auction_price_per_unit); g[3]++; g[4] += i.item_count; got.set(k, g);
+            const k = label(i), g = got.get(k) || [k, c, Infinity, 0, 0, []];
+            g[2] = Math.min(g[2], i.auction_price_per_unit); g[3]++; g[4] += i.item_count; g[5].push(i.auction_price_per_unit); got.set(k, g);
             if (e >= 0) {
               const opts = optionsOf(i); // 옵션이 없는 장비는 이름별로 한 줄로 묶임
               found.push([i.item_name, e, i.auction_price_per_unit, 1, opts, opts.length ? AUCTION.colorsOf(i).slice(0, 3).map(t => AUCTION.hexOf(t).slice(1)).join("") : ""]);
@@ -149,7 +149,7 @@ window.COLLECT = (function () {
         } while (next);
       } catch (e) { if (unknown(e)) done = true; else stop = e.code || "ERROR"; }
       if (done) {
-        cats[c].t = now; rows.push(...got.values());
+        cats[c].t = now; rows.push(...[...got.values()].map(g => [...g.slice(0, 5), g[5].sort((a, b) => a - b)[g[5].length >> 1]]));
         if (e >= 0) { gearCats[e].t = now; found.forEach(f => keep(...f)); }
         if (CATS[c] === DYE) {
           const names = [...new Set([...tint.values()].map(d => d[0]))];

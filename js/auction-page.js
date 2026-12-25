@@ -114,6 +114,14 @@
       + (past.length ? `<span class="hint">최근 검색</span>` + past.map(w => chip(w, "forget")).join("") + (past.length > 1 ? `<button type="button" class="text" data-act="forgetall">모두 삭제</button>` : "") : "");
   }
 
+  // 같은 아이템 등록가의 중간값과 견줌. 옵션이 붙은 장비는 옵션마다 값이 달라서 참고만
+  function middle(i) {
+    const item = i.hex ? null : i.mid ? i : data.item && data.item.rows.find(x => x.name === i.name);
+    if (!item || !item.mid || item.n < 3) return "";
+    const gap = Math.round((i.min / item.mid - 1) * 100);
+    return `<p class="hint">등록가 중간값 ${fmt(item.mid)}골드${gap ? `, ${Math.abs(gap)}% ${gap < 0 ? "저렴" : "비쌈"}` : ""}</p>`;
+  }
+
   // 이름과 가격은 위에 그대로 있고 옵션만 스크롤됨
   function drawDetail() {
     const box = $("detail"), i = picked, was = box.dataset.name;
@@ -129,7 +137,7 @@
         + (i.tints.length ? `<h3>색상</h3><ul>${i.tints.map((c, n) => li("파트 " + "ABC"[n], `<i class="chip" style="background:${c}"></i>${c.toUpperCase()}`)).join("")}</ul>` : "")
       : i.hex ? "" : data.gear && data.gear.missing.includes(i.cat) ? `<p class="hint">이 분류의 옵션은 다음에 전체 시세를 모을 때 함께 들어와요.</p>` : "";
     box.innerHTML = `<div class="top"><button type="button" class="text tolist" data-act="close">${back} 목록으로</button><div class="head"><h2>${i.opts ? title(i) : esc(i.name)}</h2><button type="button" class="text" data-act="close" aria-label="상세 닫기">${cross}</button></div>
-        <p class="price">${fmt(i.min)}골드 <small>${korean(i.min)}</small></p>
+        <p class="price">${fmt(i.min)}골드 <small>${korean(i.min)}</small></p>${middle(i)}
         <p class="hint">${i.hex ? `<i class="chip" style="background:${i.hex}"></i>${i.hex.toUpperCase()}, ${i.rgb.join(", ")}<br>` : ""}${esc(i.cat)}${i.opts && i.n === 1 ? "" : `, ${i.opts ? "옵션이 같은 " : ""}매물 ${fmt(i.n)}건`}${i.count > i.n ? `, 총 ${fmt(i.count)}개` : ""}</p></div>
       <div class="body">${body}<div class="buttons more"><button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div></div>`;
     box.dataset.name = i.name;
@@ -138,7 +146,7 @@
 
   // ---------- 자료 받기 ----------
   function readItems(m) {
-    return { updated: m.cats.map(c => c.t).sort()[m.cats.length >> 1], missing: [], rows: m.items.map(([name, c, min, n, count]) => ({ name, key: A.squash(name), cat: m.cats[c].name, group: A.groupOf(m.cats[c].name), min, n, count })) };
+    return { updated: m.cats.map(c => c.t).sort()[m.cats.length >> 1], missing: [], rows: m.items.map(([name, c, min, n, count, mid]) => ({ mid: mid || null, name, key: A.squash(name), cat: m.cats[c].name, group: A.groupOf(m.cats[c].name), min, n, count })) };
   }
   async function load() {
     // 지난번에 받은 자료를 먼저 보여 주고, 새 자료가 다르면 바꿈
@@ -178,6 +186,14 @@
     keepBack(); only = name; setTab("gear"); clear(GEAR_FIELDS); clear(["top"]); draw(); toTop();
     if (!small.matches && rows.length) { picked = rows[0]; draw(); }
   }
+  // 이름으로 바로 감: 장비면 그 매물 목록, 아니면 검색 결과
+  function goWord(w) {
+    const same = data.item && data.item.rows.find(r => r.key === A.squash(w));
+    if (same && hasGear(same.name)) return openItem(same.name);
+    keepBack(); only = ""; clear(FIELDS); group = ""; auto = true; setTab("item"); $("word").value = w; more = FIRST; draw(); toTop();
+    if (same && tab === "item" && !small.matches) { picked = same; draw(); }
+  }
+  window.QUICK_GO = w => { if (w) goWord(w); };
   function pick(i) {
     remember();
     if (tab === "item" && hasGear(i.name)) return openItem(i.name);
@@ -200,12 +216,7 @@
     if (d.tab) { keepBack(); only = ""; setTab(d.tab); if (d.tab === "item") clear(GEAR_FIELDS); auto = false; draw(); toTop(); }
     if ("group" in d) { group = d.group; $("cat").value = ""; more = FIRST; draw(); toTop(); }
     if (d.sort) { sort = [d.sort, sort[0] === d.sort ? -sort[1] : d.sort === "n" ? -1 : 1]; more = FIRST; draw(); toTop(); }
-    if (d.word) {
-      const same = data.item && data.item.rows.find(r => r.key === A.squash(d.word));
-      if (same && hasGear(same.name)) return openItem(same.name);
-      keepBack(); only = ""; clear(FIELDS); group = ""; auto = true; setTab("item"); $("word").value = d.word; more = FIRST; draw(); toTop();
-      if (same && tab === "item" && !small.matches) { picked = same; draw(); }
-    }
+    if (d.word) goWord(d.word);
     if (d.side) { $("side").classList.toggle("open", d.side === "open"); if (d.side === "close") toTop(); }
     if (d.fav) favs.push(d.fav);
     if (d.unfav) favs = favs.filter(f => f !== d.unfav);
@@ -237,5 +248,6 @@
   let sky = "";
   try { sky = JSON.parse(A.load("mabi-trade-v1")).top.weather || ""; } catch (e) { sky = ""; }
   SCENE.weather(sky);
-  drawPast(); draw(); load();
+  const first = decodeURIComponent(location.hash.slice(2)); // 빠른 검색에서 넘어온 아이템
+  drawPast(); draw(); load().then(() => { if (first) goWord(first); });
 })();
