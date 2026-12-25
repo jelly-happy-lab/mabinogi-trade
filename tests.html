@@ -3,8 +3,8 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><details id="all"><summary>검사 목록</summary><ol id="list"></ol></details>
-<script src="js/data.js?v=39"></script><script src="js/calc.js?v=39"></script>
-<script src="js/move.js?v=39"></script><script src="js/auction.js?v=39"></script><script src="tools/collect-core.js?v=39"></script><script src="js/icons.js?v=39"></script>
+<script src="js/data.js?v=40"></script><script src="js/calc.js?v=40"></script>
+<script src="js/move.js?v=40"></script><script src="js/auction.js?v=40"></script><script src="tools/collect-core.js?v=40"></script><script src="js/icons.js?v=40"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -154,6 +154,14 @@ check("매물이 없으면 모름", C.buyPrice([], 3), null);
   check("일반교역: 24종, 산 마을만 비어 있음", [D.goods.length, D.goods.filter(g => g.sell.length !== 12 || g.sell.some((v, i) => (v === null) !== (D.towns[i] === g.from))).length, D.goods.filter(g => g.limited).length], [24, 0, 12]);
   { const h = C.haul(D, by("대형 와인랙"), ele, base, noBonus, {}, 5), f = C.haul(D, by("대형 와인랙"), ele, base, noBonus, {}, 5, 8), n = C.haul(D, by("납"), ele, base, noBonus, {}, 5);
     check("한정품: 코끼리에 와인랙 16개면 칸이 다 참, 재고 8개면 4칸과 1080이 남음, 납은 무게가 다 참", [h.qty, h.left.slots, f.qty, f.left, n.qty, n.left.weight], [16, 0, 8, { slots: 4, weight: 1080 }, 100, 0]); }
+  { // 상단교역
+    const pb = (t, g) => t === "buy" ? g.buy : g.sell[t], ship = { slots: 19, weight: 2600 }, load = n => C.haul(D, D.party.find(g => g.name === n), ship, pb, noBonus, {}, 5), at = (n, t) => load(n).towns.find(x => x.town === t).profit;
+    check("상단교역: 얼음 조각상 144개를 켈라로 144 × 709, 시간은 모름", [load("얼음 조각상").qty, at("얼음 조각상", "켈라"), load("얼음 조각상").towns[0].min], [144, 102096, null]);
+    check("상단교역: 주간 수량이 캡처의 남은 횟수보다 적지 않음", Object.entries({ "로즈우드": 96, "스웜프 애쉬": 138, "코르 허니콤": 208, "리파이 무늬 직물": 269, "필리아 전통 양탄자": 69, "사막 횡단용 바퀴": 27, "실리엔 아이스 박스": 20, "태양의 모래 시계": 35, "얼음 조각상": 136, "휴대용 손난로": 180, "피시스 눈썰매": 90, "칼리다 발화석": 180 }).filter(([n, v]) => D.party.find(g => g.name === n).limit < v), []);
+    const K = (h, m) => Date.UTC(2026, 11, 25, h - 9, m);
+    check("한정품 입고: 18:53과 19:59는 같은 때, 20:00부터 새로", [C.restock(K(18, 53)) === C.restock(K(19, 59)), C.restock(K(19, 59)) === C.restock(K(20, 0))], [true, false]);
+    window.party = D.party.map(g => [g.from, g.name, load(g.name).qty, load(g.name).towns.map(x => x.town + " " + x.profit).join(", ")].join(" "));
+  }
   { // 섞어 싣기: 하나씩 다 견주는 bestLoad 와 같은 값이 나오는지
     const cap = { slots: 11, weight: 1200 }, out = [];
     ["필리아", "코르", "발레스"].forEach(from => ["타라", "켈라"].filter(t => t !== from).forEach(to => {

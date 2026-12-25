@@ -12,7 +12,7 @@
   // 우리 쪽에서 찾을 것. { kind, name, note, icon, to }
   const list = [["goods", "교역품"], ["prep", "재료 준비"], ["mats", "재료 시세"], ["sell", "목적지 비교"], ["load", "세부 설정"]].map(([id, name]) => ({ kind: "화면", name, note: "물물교역", icon: "", to: "index.html#/" + id }));
   list.push({ kind: "화면", name: "경매장", note: "", icon: "", to: "auction.html" }, { kind: "화면", name: "한정품", note: "교역", icon: "", to: "general.html" });
-  D.goods.forEach(g => list.push({ kind: g.limited ? "한정품" : "교역품", name: g.name, note: g.from, icon: "", to: "general.html#/" + encodeURIComponent(g.name) }));
+  [...D.goods, ...D.party].forEach(g => list.push({ kind: g.party ? "상단교역" : g.limited ? "한정품" : "교역품", name: g.name, note: g.from, icon: "", to: "general.html#/" + encodeURIComponent(g.name) }));
   D.posts.forEach(p => {
     list.push({ kind: "교역소", name: p.name, note: "", icon: ICONS.post(p.id), to: "index.html#/goods/post/" + p.id });
     C.itemsOf(D, p.id).forEach(i => list.push({ kind: "교역품", name: i.name, note: `${p.name} T${i.tier}`, icon: ICONS.of(i.name), to: "index.html#/goods/post/" + p.id }));

@@ -236,7 +236,7 @@ window.CALC = (function () {
   function haul(data, good, cap, price, bonuses, way, extra, stock) {
     const g = data.guarantees.find(x => x.id === bonuses.guarantee), buy = price("buy", good);
     const mul = (1 + ((bonuses.mastery || 0) + (bonuses.harmony || 0) + (bonuses.william || 0) + (bonuses.other || 0) + g.trade) / 100) * (bonuses.double ? 2 : 1);
-    const qty = Math.min(Math.floor(cap.weight / good.weight), cap.slots * good.stack, stock > 0 ? stock : Infinity);
+    const qty = Math.min(Math.floor(cap.weight / good.weight), cap.slots * good.stack, stock > 0 ? stock : Infinity, good.limit || Infinity);
     const towns = data.towns.filter(t => t !== good.from && price(t, good)).map(town => {
       const sell = price(town, good), diff = (sell - buy) * qty, profit = (diff > 0 ? diff * mul : diff) + (g.instant || 0), min = way[town] ? way[town].min : null;
       return { town, sell, profit, min, rate: min === null ? null : profit / (min + extra) };
@@ -276,6 +276,9 @@ window.CALC = (function () {
     })([], stops);
     return { now: sum(stops), all: [...out.values()].sort((a, b) => b.rate - a.rate) };
   }
+
+  // 한정품이 몇 번째로 입고된 때인지. 한국 시간 짝수 시마다 바뀜
+  const restock = t => Math.floor((t + 9 * 36e5) / 72e5);
 
   // 배가 떠날 때까지 남은 초. 에린 1분 = 실제 1.5초
   function sailsIn(ship, now) {
@@ -417,5 +420,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, haul, mix, routes, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, haul, mix, routes, restock, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

@@ -272,6 +272,32 @@ window.DATA = {
     { from: "발레스", name: "발레스 패디드 코트", stack: 50, weight: 1, buy: 41, sell: [131, 80, 75, 127, 131, 128, 38, 55, 132, 92, 53, null] }
   ],
 
+  /*
+    ===== 상단교역 =====
+    게임 화면 45장에서 옮김 (2026-12-25 19:22~19:27). 모든 칸이 "시세 - 차익 = 구매가"로 맞음. 켈라 물품은 아직 없음
+    sell 은 그 마을을 목적지로 정했을 때의 시세. 정하지 않으면 약 10% 낮음 (44칸에서 확인). 양탄자를 코르로 가져갈 때만 10%로 셈한 값
+    limit: 일주일에 살 수 있는 개수. 캡처의 남은 횟수가 비행범선 한 척에 가득 싣는 양과 같아서 그렇게 셈함 (남은 횟수가 그보다 적은 것은 이미 산 것으로 봄)
+  */
+  ship: { name: "비행범선", slots: 18, weight: 2500 },
+  partyRoute: ["코르", "필리아", "발레스", "켈라", "발레스"], // 친구들과 주 1회 도는 길 (사용자)
+  party: [
+    { from: "코르", name: "리파이 무늬 직물", stack: 15, weight: 6, buy: 306, limit: 270, party: true, sell: { "켈라": 547, "필리아": 515, "발레스": 499 } },
+    { from: "코르", name: "코르 허니콤", stack: 13, weight: 12, buy: 420, limit: 208, party: true, sell: { "켈라": 765, "필리아": 741, "발레스": 709 } },
+    { from: "코르", name: "스웜프 애쉬", stack: 9, weight: 18, buy: 648, limit: 138, party: true, sell: { "켈라": 1256, "필리아": 1226, "발레스": 1177 } },
+    { from: "코르", name: "로즈우드", stack: 10, weight: 25, buy: 958, limit: 100, party: true, sell: { "켈라": 1866, "필리아": 1840, "발레스": 1752 } },
+    { from: "코르", name: "에보니", stack: 8, weight: 28, buy: 1221, limit: 89, party: true, sell: { "켈라": 2280, "필리아": 2266, "발레스": 2194 } },
+    { from: "필리아", name: "태양의 모래 시계", stack: 12, weight: 70, buy: 1751, limit: 35, party: true, sell: { "켈라": 3521, "코르": 3353, "발레스": 3556 } },
+    { from: "필리아", name: "실리엔 아이스 박스", stack: 5, weight: 120, buy: 3221, limit: 20, party: true, sell: { "켈라": 7004, "코르": 6718, "발레스": 7062 } },
+    { from: "필리아", name: "사막 횡단용 바퀴", stack: 7, weight: 90, buy: 2686, limit: 27, party: true, sell: { "켈라": 5872, "코르": 5548, "발레스": 5929 } },
+    { from: "필리아", name: "필리아 전통 양탄자", stack: 20, weight: 35, buy: 1230, limit: 71, party: true, sell: { "켈라": 2472, "코르": 2319, "발레스": 2486 } },
+    { from: "필리아", name: "보석 양산", stack: 25, weight: 20, buy: 765, limit: 125, party: true, sell: { "켈라": 1514, "코르": 1425, "발레스": 1515 } },
+    { from: "발레스", name: "칼리다 발화석", stack: 10, weight: 5, buy: 460, limit: 180, party: true, sell: { "켈라": 871, "필리아": 853, "코르": 713 } },
+    { from: "발레스", name: "피시스 눈썰매", stack: 5, weight: 10, buy: 1090, limit: 90, party: true, sell: { "켈라": 2016, "필리아": 1976, "코르": 1711 } },
+    { from: "발레스", name: "휴대용 손난로", stack: 10, weight: 2, buy: 628, limit: 180, party: true, sell: { "켈라": 1144, "필리아": 1107, "코르": 949 } },
+    { from: "발레스", name: "얼음 조각상", stack: 8, weight: 8, buy: 840, limit: 144, party: true, sell: { "켈라": 1549, "필리아": 1528, "코르": 1304 } },
+    { from: "발레스", name: "힐웬 기념 주화", stack: 15, weight: 4, buy: 566, limit: 270, party: true, sell: { "켈라": 901, "필리아": 903, "코르": 774 } }
+  ],
+
   // ===== 이동 시간 =====
   /*
     교역 중에는 마나터널을 탈 수 없어서 육로와 배만 있음
