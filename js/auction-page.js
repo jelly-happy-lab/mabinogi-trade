@@ -22,6 +22,10 @@
 
   const read = k => { try { return JSON.parse(A.load(k) || "[]").filter(f => typeof f === "string"); } catch (e) { return []; } };
   let favs = read(FAV), past = read(PAST);
+  // 즐겨찾기마다 원하는 가격 { 이름: 골드 }. 최저가가 그 이하이면 맨 앞에 눈에 띄게 보여 줌
+  const GOAL = "mabi-auction-goals";
+  let goals = {};
+  try { goals = Object.fromEntries(Object.entries(JSON.parse(A.load(GOAL) || "{}")).filter(([, v]) => v > 0)); } catch (e) { goals = {}; }
 
   // ---------- 상태 ----------
   const FIRST = 30, STEP = 50;
@@ -108,9 +112,10 @@
   }
 
   function drawPast() {
-    const chip = (text, attr, extra) => `<span class="fav${attr === "unfav" ? " star" : ""}"><button type="button" data-word="${esc(text)}">${esc(text)}${extra || ""}</button><button type="button" data-${attr}="${esc(text)}" aria-label="${esc(text)} 삭제">${cross}</button></span>`;
-    const lowest = f => { const i = data.item && data.item.rows.find(x => x.key === A.squash(f)); return i ? ` <b>${fmt(i.min)}</b>` : ""; };
-    $("past").innerHTML = (favs.length ? `<span class="hint">즐겨찾기</span>` + favs.map(f => chip(f, "unfav", lowest(f))).join("") : "")
+    const chip = (text, attr, extra, cls) => `<span class="fav${attr === "unfav" ? " star" : ""}${cls || ""}"><button type="button" data-word="${esc(text)}">${esc(text)}${extra || ""}</button><button type="button" data-${attr}="${esc(text)}" aria-label="${esc(text)} 삭제">${cross}</button></span>`;
+    const now = f => { const i = data.item && data.item.rows.find(x => x.key === A.squash(f)); return i ? i.min : null; }, met = f => goals[f] && now(f) !== null && now(f) <= goals[f];
+    const price = f => now(f) === null ? (data.item ? " 매물 없음" : "") : ` <b>${fmt(now(f))}</b>${met(f) ? " 목표가 도달" : goals[f] ? ` / 목표 ${fmt(goals[f])}` : ""}`;
+    $("past").innerHTML = (favs.length ? `<span class="hint">즐겨찾기</span>` + favs.slice().sort((a, b) => !!met(b) - !!met(a)).map(f => chip(f, "unfav", price(f), met(f) ? " met" : "")).join("") : "")
       + (past.length ? `<span class="hint">최근 검색</span>` + past.map(w => chip(w, "forget")).join("") + (past.length > 1 ? `<button type="button" class="text" data-act="forgetall">모두 삭제</button>` : "") : "");
   }
 
@@ -139,7 +144,7 @@
     box.innerHTML = `<div class="top"><button type="button" class="text tolist" data-act="close">${back} 목록으로</button><div class="head"><h2>${i.opts ? title(i) : esc(i.name)}</h2><button type="button" class="text" data-act="close" aria-label="상세 닫기">${cross}</button></div>
         <p class="price">${fmt(i.min)}골드 <small>${korean(i.min)}</small></p>${middle(i)}
         <p class="hint">${i.hex ? `<i class="chip" style="background:${i.hex}"></i>${i.hex.toUpperCase()}, ${i.rgb.join(", ")}<br>` : ""}${esc(i.cat)}${i.opts && i.n === 1 ? "" : `, ${i.opts ? "옵션이 같은 " : ""}매물 ${fmt(i.n)}건`}${i.count > i.n ? `, 총 ${fmt(i.count)}개` : ""}</p></div>
-      <div class="body">${body}<div class="buttons more"><button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div></div>`;
+      <div class="body">${body}<div class="buttons more"><button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div>${fav ? `<label class="field goal">목표 가격 (이하이면 표시)<span class="clearable"><input data-goal="${esc(i.name)}" inputmode="numeric" autocomplete="off" placeholder=" " value="${goals[i.name] ? fmt(goals[i.name]) : ""}"><button type="button" data-clear tabindex="-1" aria-label="지우기">${cross}</button></span></label>` : ""}</div>`;
     box.dataset.name = i.name;
     if (was !== i.name) box.querySelector(".body").scrollTop = 0;
   }
@@ -219,7 +224,7 @@
     if (d.word) goWord(d.word);
     if (d.side) { $("side").classList.toggle("open", d.side === "open"); if (d.side === "close") toTop(); }
     if (d.fav) favs.push(d.fav);
-    if (d.unfav) favs = favs.filter(f => f !== d.unfav);
+    if (d.unfav) { favs = favs.filter(f => f !== d.unfav); delete goals[d.unfav]; A.store(GOAL, JSON.stringify(goals)); }
     if (d.fav || d.unfav) { A.store(FAV, JSON.stringify(favs)); drawPast(); drawDetail(); }
     if (d.forget) past = past.filter(w => w !== d.forget);
     if (d.act === "forgetall") past = [];
@@ -230,12 +235,19 @@
   });
   // 입력하면 바로 목록이 걸러짐. 한글을 조합하는 중에도 따라감
   document.addEventListener("input", e => {
+    if (e.target.dataset.goal) {
+      const v = Number(e.target.value.replace(/[^\d]/g, ""));
+      if (v) goals[e.target.dataset.goal] = v; else delete goals[e.target.dataset.goal];
+      A.store(GOAL, JSON.stringify(goals));
+      return drawPast();
+    }
     if (e.target.id === "tintPick") $("tint").value = e.target.value.toUpperCase();
     if (e.target.id === "tint") { const c = A.readColor(e.target.value); if (c) $("tintPick").value = A.hexOf(c); }
     if (e.target.id === "word") { auto = tab !== "dye"; only = ""; } // 새로 검색하면 고른 아이템에서 나옴
     more = FIRST; draw();
     if (e.target.id === "word") toTop();
   });
+  document.addEventListener("change", e => { const v = e.target.dataset.goal && goals[e.target.dataset.goal]; if (v) e.target.value = fmt(v); });
   document.addEventListener("keydown", e => {
     if (e.key === "Tab" || e.key.startsWith("Arrow")) document.body.classList.add("keys");
     if (e.key === "Escape") { $("side").classList.remove("open"); if (picked) { picked = null; draw(); } }

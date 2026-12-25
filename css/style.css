@@ -243,6 +243,7 @@ a { color: inherit; }
 .fav button, .fav button:hover { background: none; } .fav button:first-child { padding-right: 4px; } .fav button:last-child { padding-inline: 6px 12px; opacity: .55; } @media (hover: hover) { .fav button:last-child:hover { opacity: 1; } }
 .fav svg, th svg, .text svg { display: inline; vertical-align: -1px; }
 .fav.star { background: var(--star); } @media (hover: hover) { .fav.star:hover { background: #ffeab0; } }
+.fav.met { background: var(--ink); color: #fff; } .fav.met button { color: #fff; } @media (hover: hover) { .fav.met:hover { background: #2f1947; } } .goal { margin-top: 14px; }
 #past { align-items: center; margin-top: 14px; } #past .hint { margin: 0; } #past .fav + .hint { margin-left: 12px; } #past:empty { margin: 0; }
 #searchMsg, #marketMsg { margin: 0 0 8px; color: var(--soft); font-size: 13px; } #searchMsg:empty, #marketMsg:empty { margin: 0; }
 .compact #hero { height: 190px; } .compact .walker { width: 230px; }
