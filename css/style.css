@@ -331,6 +331,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px
 .seasonbar { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 0 0 22px; } .seasonbar dt { color: var(--soft); font-size: 13px; } .seasonbar dd { margin: 1px 0 0; font-size: 14px; } .seasonbar b { font-weight: 700; }
 #rare + .hint { margin-top: 24px; }
 .trendnote:not(:empty) { margin-left: 8px; color: var(--ink); font-weight: 600; }
+#trendArea h3 { margin-top: 14px; }
 .trend svg { display: block; width: 100%; overflow: visible; } .trend polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .trend circle { fill: var(--hot); } .trend p { display: flex; justify-content: space-between; margin: 4px 0 6px; color: var(--soft); font-size: 12px; }
 .rings { display: inline-block; margin-left: 6px; color: var(--hot); vertical-align: -3px; } .rings svg { width: 16px; height: 16px; }
 #rare h2 { margin: 24px 0 8px; font-size: 18px; } #rare h2 small { margin-left: 9px; color: var(--soft); font-size: 13px; font-weight: 500; letter-spacing: 0; } .empty { margin: 24px 0; padding: 26px 20px; border-radius: 16px; background: var(--panel); text-align: center; } #float[hidden] { display: none; }

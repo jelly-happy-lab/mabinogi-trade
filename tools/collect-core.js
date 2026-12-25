@@ -189,5 +189,30 @@ window.COLLECT = (function () {
     return { source: "Data based on NEXON Open API", updated: now, items };
   }
 
-  return { history, run, scan, canScan, room, due, names, label, optionsOf, CATS, EQUIP, EQUIP_SMALL, DYE, DAY_MAX };
+  /*
+    경매장 아이템의 하루 최저가. 장비(무기, 방어구, 장신구)는 옵션마다 값이 달라 빼고, 매물이 10건 이상인 아이템과 교역 재료(need)만 새로 넣음
+    한 번 넣은 아이템은 매물이 줄어도 이어서 남김. 휴대폰에서 가볍게 받도록 날짜는 한 번만 적음
+    돌려주는 값: { updated, first: 첫 칸의 날짜 번호, items: { 이름: [첫날 값, 다음 날 값, ...] } }. 값이 없는 날은 0
+  */
+  const MANY = 10, GEAR = ["무기", "방어구", "장신구"];
+  function marketHistory(old, market, need, now) {
+    const today = dayOf(now), start = today - 29, all = {};
+    const put = (name, day, p) => {
+      if (day < start || day > today || !(p > 0)) return;
+      const l = all[name] = all[name] || new Array(30).fill(0), k = day - start;
+      l[k] = l[k] ? Math.min(l[k], p) : p;
+    };
+    Object.entries((old && old.items) || {}).forEach(([n, l]) => l.forEach((p, k) => put(n, old.first + k, p)));
+    const kept = new Set(Object.keys(all));
+    ((market && market.items) || []).forEach(([n, c, min, count]) => {
+      const cat = market.cats[c];
+      if (cat.t && !GEAR.includes(AUCTION.groupOf(cat.name)) && (count >= MANY || n in need || kept.has(n))) put(n, dayOf(cat.t), min);
+    });
+    // 아무 값도 없는 앞쪽 날짜와, 끝의 빈칸은 덜어 냄
+    const lists = Object.values(all), skip = Math.max(0, Math.min(29, ...lists.map(l => l.findIndex(Boolean))));
+    const items = Object.fromEntries(Object.entries(all).map(([n, l]) => { let end = 30; while (!l[end - 1]) end--; return [n, l.slice(skip, end)]; }));
+    return { source: "Data based on NEXON Open API", updated: now, first: start + skip, items };
+  }
+
+  return { history, marketHistory, run, scan, canScan, room, due, names, label, optionsOf, CATS, EQUIP, EQUIP_SMALL, DYE, DAY_MAX };
 })();

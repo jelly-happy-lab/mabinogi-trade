@@ -43,6 +43,10 @@ if (all || only) {
 const { stop, ...save } = prices, rec = Object.values(save.items);
 write("prices.json", save);
 write("history.json", COLLECT.history(read("history.json"), [old.items, save.items], now));
+// 받기 전의 목록(market)과 받은 뒤의 목록을 차례로 더함. 재료만 받은 때는 지난 목록이 한 번 더 들어갈 뿐 값은 같음
+const need = COLLECT.names(DATA, CALC).need, trend = COLLECT.marketHistory(read("trend.json"), market, need, now);
+write("trend.json", COLLECT.marketHistory(trend, read("market.json"), need, now));
+console.log(`시세 추이 ${Object.keys(trend.items).length}종`);
 console.log(`재료 시세 ${rec.filter(r => r.p !== null).length}종, 매물 없음 ${rec.filter(r => r.p === null).length}종, 최근 24시간 조회 ${save.calls.reduce((s, c) => s + c.n, 0)}번${stop ? ", 멈춘 이유 " + stop : ""}`);
 // 키가 틀렸을 때는 실패로 표시해서 알 수 있게 함
 if (["OPENAPI00002", "OPENAPI00005"].includes(stop)) process.exit(1);

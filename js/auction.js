@@ -24,6 +24,23 @@ window.AUCTION = (function () {
   }
   const shared = async () => ((await saved("prices.json")) || {}).items || {}; // 재료 시세
   const history = async () => ((await saved("history.json")) || {}).items || {}; // 재료 시세를 하루에 하나씩, 최근 30일
+  // 경매장 아이템의 하루 최저가. 아이템을 처음 눌렀을 때 한 번만 받고, [[날짜 번호, 가격]] 으로 바꿔 돌려줌
+  let trends = null;
+  async function trendOf(name) {
+    trends = trends || saved("trend.json");
+    const d = await trends, l = d && d.items[name];
+    if (!d) trends = null; // 연결이 끊겨 못 받았으면 다음에 다시 받음
+    return l ? l.map((p, k) => [d.first + k, p]).filter(x => x[1]) : [];
+  }
+  // 시세 추이 그래프. list = [[날짜 번호, 가격]]. 없으면 빈 글자
+  function chartBox(list, note = "") {
+    if (!list || !list.length) return "";
+    if (list.length < 2) return `<h3>시세 추이</h3><p class="hint">시세를 모으기 시작했어요. 다음 날 시세부터 그래프로 보여 드려요.</p>`;
+    const n = v => Math.round(v).toLocaleString("ko-KR"), p = list.map(x => x[1]), low = Math.min(...p), high = Math.max(...p), from = list[0][0], end = list[list.length - 1], span = end[0] - from;
+    const X = d => (6 + (d - from) / span * 288).toFixed(1), Y = v => (high === low ? 32 : 56 - (v - low) / (high - low) * 48).toFixed(1), day = d => { const x = new Date(d * 864e5); return `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일`; };
+    return `<h3>시세 추이</h3><div class="trend"><svg viewBox="0 0 300 64" role="img" aria-label="${day(from)}부터 ${day(end[0])}까지 최저 ${n(low)}골드, 최고 ${n(high)}골드"><polyline points="${list.map(([d, v]) => `${X(d)},${Y(v)}`).join(" ")}"/><circle cx="${X(end[0])}" cy="${Y(end[1])}" r="4"/></svg><p><span>${day(from)}</span><span>${day(end[0])}</span></p></div>
+      <p>최저 <b>${n(low)}</b>, 최고 <b>${n(high)}</b>${note ? `<br>${note}` : ""}</p>`;
+  }
   const market = early => saved("market.json", early); // 경매장 전체: 아이템별 최저가와 매물 수
 
   const gear = early => saved("gear.json", early); // 인챈트, 세공, 개조가 붙은 장비
@@ -100,5 +117,5 @@ window.AUCTION = (function () {
     return have.some((r, i) => r.key.includes(w.name) && r.level >= w.level && reforged(have.filter((x, j) => j !== i), rest));
   }
 
-  return { shared, history, market, gear, dye, readGear, reforged, rank, readColor, hexOf, colorGap, colorsOf, GROUPS, groupOf, colorOf, squash, load, store };
+  return { shared, history, trendOf, chartBox, market, gear, dye, readGear, reforged, rank, readColor, hexOf, colorGap, colorsOf, GROUPS, groupOf, colorOf, squash, load, store };
 })();

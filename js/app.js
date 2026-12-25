@@ -243,13 +243,7 @@
     const t = S.auto[n] ? C.trend(past[n]) : null;
     return t && t.gap !== null && Math.abs(t.gap) >= 5 ? `평소보다 ${Math.abs(t.gap)}% ${t.gap < 0 ? "저렴" : "비쌈"}` : "";
   }
-  function trendBox(n) {
-    const l = past[n], t = C.trend(l); if (!t) return "";
-    if (t.days < 2) return `<h3>시세 추이</h3><p class="hint">시세를 모으기 시작했어요. 다음 날 시세부터 그래프로 보여 드려요.</p>`;
-    const from = l[0][0], span = l[l.length - 1][0] - from, X = d => 6 + (d - from) / span * 288, Y = p => t.high === t.low ? 32 : 56 - (p - t.low) / (t.high - t.low) * 48, day = d => { const x = new Date(d * 864e5); return `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일`; }, end = l[l.length - 1];
-    return `<h3>시세 추이</h3><div class="trend"><svg viewBox="0 0 300 64" role="img" aria-label="${day(from)}부터 ${day(end[0])}까지 최저 ${fmt(t.low)}골드, 최고 ${fmt(t.high)}골드"><polyline points="${l.map(([d, p]) => `${X(d).toFixed(1)},${Y(p).toFixed(1)}`).join(" ")}"/><circle cx="${X(end[0])}" cy="${Y(end[1]).toFixed(1)}" r="4"/></svg><p><span>${day(from)}</span><span>${day(end[0])}</span></p></div>
-      <p>최저 <b>${fmt(t.low)}</b>, 최고 <b>${fmt(t.high)}</b>${trendText(n) ? `<br>${trendText(n)}` : ""}</p>`;
-  }
+  const trendBox = n => AUCTION.chartBox(past[n], trendText(n));
 
   let matsPick = ""; // 재료 시세에서 골라 보는 묶음: main 교환 재료, sub 제작 재료
   function buildMats() {

@@ -129,7 +129,7 @@
 
   // 이름과 가격은 위에 그대로 있고 옵션만 스크롤됨
   function drawDetail() {
-    const box = $("detail"), i = picked, was = box.dataset.name;
+    const box = $("detail"), i = picked, was = box.dataset.name, was2 = $("trendArea") ? $("trendArea").innerHTML : "";
     box.classList.toggle("open", !!i);
     if (!i) { box.dataset.name = ""; box.innerHTML = rows.length ? `<p class="hint">목록에서 선택하면 자세한 정보가 나와요.</p>` : ""; return; }
     const fav = favs.includes(i.name);
@@ -144,9 +144,15 @@
     box.innerHTML = `<div class="top"><button type="button" class="text tolist" data-act="close">${back} 목록으로</button><div class="head"><h2>${i.opts ? title(i) : esc(i.name)}</h2><button type="button" class="text" data-act="close" aria-label="상세 닫기">${cross}</button></div>
         <p class="price">${fmt(i.min)}골드 <small>${korean(i.min)}</small></p>${middle(i)}
         <p class="hint">${i.hex ? `<i class="chip" style="background:${i.hex}"></i>${i.hex.toUpperCase()}, ${i.rgb.join(", ")}<br>` : ""}${esc(i.cat)}${i.opts && i.n === 1 ? "" : `, ${i.opts ? "옵션이 같은 " : ""}매물 ${fmt(i.n)}건`}${i.count > i.n ? `, 총 ${fmt(i.count)}개` : ""}</p></div>
-      <div class="body">${body}<div class="buttons more"><button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div>${fav ? `<label class="field goal">목표 가격 (이하이면 표시)<span class="clearable"><input data-goal="${esc(i.name)}" inputmode="numeric" autocomplete="off" placeholder=" " value="${goals[i.name] ? fmt(goals[i.name]) : ""}"><button type="button" data-clear tabindex="-1" aria-label="지우기">${cross}</button></span></label>` : ""}</div>`;
+      <div class="body">${body}<div id="trendArea">${box.dataset.name === i.name ? was2 : ""}</div><div class="buttons more"><button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div>${fav ? `<label class="field goal">목표 가격 (이하이면 표시)<span class="clearable"><input data-goal="${esc(i.name)}" inputmode="numeric" autocomplete="off" placeholder=" " value="${goals[i.name] ? fmt(goals[i.name]) : ""}"><button type="button" data-clear tabindex="-1" aria-label="지우기">${cross}</button></span></label>` : ""}</div>`;
     box.dataset.name = i.name;
     if (was !== i.name) box.querySelector(".body").scrollTop = 0;
+    // 장비는 옵션마다, 염색약은 색마다 값이 달라서 추이를 보여 주지 않음
+    if (!i.opts && !i.hex) A.trendOf(i.name).then(l => {
+      if (picked !== i) return;
+      const t = CALC.trend(l), gap = t && t.gap !== null && Math.abs(t.gap) >= 5 ? `평소보다 ${Math.abs(t.gap)}% ${t.gap < 0 ? "저렴" : "비쌈"}` : "";
+      $("trendArea").innerHTML = A.chartBox(l, gap);
+    });
   }
 
   // ---------- 자료 받기 ----------
