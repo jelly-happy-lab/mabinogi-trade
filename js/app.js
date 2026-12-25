@@ -27,7 +27,7 @@
     hand: {},  // 실을 개수를 직접 정한 교역소. 여기에 없으면 정한 순서로 저절로 채움
     have: {},  // 가진 재료 개수
     // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주. base: 기본값을 바꾼 차례. sell: 목적지 비교에서 고른 교역품
-    prep: { tab: "prep", scope: "load", view: "skill", pick: "", week: null, base: 2, sell: "" }
+    prep: { tab: "prep", scope: "load", view: "skill", pick: "", week: null, base: 2, sell: "", show: "all" } // show: 재료 준비에서 all 전체, todo 남은 재료, now 지금 제작 가능
   });
   let S = defaults();
   let canSave = true;
@@ -424,7 +424,7 @@
     const L = items().map(i => ({ item: i, qty: week ? leftOf(i) : qtyOf(i) })).sort((a, b) => b.item.tier - a.item.tier);
     const order = chosen();
     if (S.prep.view === "post") L.sort((a, b) => order.indexOf(a.item.post) - order.indexOf(b.item.post));
-    const rows = C.prep(D, L, M, S.have), sets = prepGroups(rows, L);
+    const rows = C.prepAll(D, L, M, S.have), sets = prepGroups(rows, L);
     const shown = sets.some(g => g.id === S.prep.pick) ? sets.filter(g => g.id === S.prep.pick) : sets;
     const all = shown.flatMap(g => g.rows), done = list => list.filter(r => r.short <= 0).length;
     // 교환 재료를 전부 살 때와 지금 조달 방법대로 준비할 때의 차이
@@ -433,18 +433,21 @@
     const el = document.activeElement, twins = (g, k) => [...$("prep").querySelectorAll("[data-k]")].filter(e => e.dataset.k === k && e.dataset.g === g);
     const at = el && el.closest("#prep") && el.dataset.k ? { g: el.dataset.g, k: el.dataset.k, v: el.value, pos: el.selectionStart, n: twins(el.dataset.g, el.dataset.k).indexOf(el) } : null;
     const again = el && el.closest("#prep") && "ready" in el.dataset, value = again && el.dataset.ready;
+    const canNow = r => r.method === "craft" ? C.canMake(D, S.have, M, r.name, r.short) : 0;
+    const see = { all: () => true, todo: r => r.short > 0, now: r => canNow(r) > 0 }[S.prep.show] || (() => true), view = shown.map(g => ({ ...g, list: g.rows.filter(see) })).filter(g => g.list.length);
     const row = r => { const c = D.recipes[r.name], farm = C.isSeason(D, r.name);
-      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><i class="pic">${ICONS.of(r.name)}</i></label><button type="button" class="mat" data-mat="${r.name}">${r.name}</button>${c ? `<small class="mats">${S.prep.view === "skill" && !farm ? "" : `<span class="skill">${c.skill}</span>`}${Object.entries(c.mats).map(([m, n]) => mat(m, n)).join("")}${c.out ? `<span>${c.out}개 제작</span>` : ""}</small>` : ""}${!c && (D.from[r.name] || D.crops[r.name] || S.prep.view !== "skill") ? D.from[r.name] || D.crops[r.name] ? `<small>획득처: ${D.crops[r.name] || D.from[r.name][0]}</small>` : shopText(r.name) : ""}<small class="uses">사용처: ${names3(r.uses)}</small></td>
-        <td class="num" data-l="필요"><span>${fmt(r.need)}</span></td>
+      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.method === "craft" && c ? " data-craft-it" : ""}${r.short <= 0 ? " checked" : ""}${r.covered ? " disabled" : ""}><i class="pic">${ICONS.of(r.name)}</i></label><button type="button" class="mat" data-mat="${r.name}">${r.name}</button>${c ? `<small class="mats">${S.prep.view === "skill" && !farm ? "" : `<span class="skill">${c.skill}</span>`}${Object.entries(c.mats).map(([m, n]) => mat(m, n)).join("")}${c.out ? `<span>${c.out}개 제작</span>` : ""}</small>` : ""}${!c && (D.from[r.name] || D.crops[r.name] || S.prep.view !== "skill") ? D.from[r.name] || D.crops[r.name] ? `<small>획득처: ${D.crops[r.name] || D.from[r.name][0]}</small>` : shopText(r.name) : ""}${canNow(r) ? `<button type="button" class="makenow" data-makenow="${canNow(r)}" data-name="${r.name}">지금 ${fmt(canNow(r))}개 제작</button>` : ""}<small class="uses">${r.covered ? "상위 재료를 모두 준비해서 더 필요하지 않아요" : `사용처: ${names3(r.uses)}`}</small></td>
+        <td class="num" data-l="필요"><span>${r.covered ? "0" : fmt(r.need)}</span></td>
         <td class="num" data-l="보유">${stepper(r.name)}</td>
         <td class="num" data-l="부족"><b>${r.short > 0 ? fmt(r.short) : "완료"}</b></td>
         <td class="wide" data-l="조달">${modeSelect(r)}<small>${advice(r, M)}</small></td></tr>`; };
     prepPicks = rows.length ? [{ id: "", title: "전체", rows: sets.flatMap(g => g.rows) }, ...sets].map(g => ({ id: g.id, title: g.title, done: done(g.rows), all: g.rows.length, on: (shown === sets ? "" : S.prep.pick) === g.id })) : [];
     $("prep").innerHTML = `
       ${rows.length ? `
-      <p>${all.length}종 중 <b>${done(all)}종</b> 준비 완료${shown === sets && saved >= 1 ? `. 교환 재료를 모두 구매할 때보다 <b>${fmt(saved)}골드</b> 절약` : ""}</p>
-      <table class="prep"><thead><tr><th>재료</th><th class="num">필요</th><th class="num">보유</th><th class="num">부족</th><th class="wide">조달</th></tr></thead>
-      ${shown.map(g => `<tbody class="at-${g.id}"><tr class="group"><th colspan="5"><div><i class="mark">${groupIcon(g.id)}</i><b>${g.title}</b><span>${done(g.rows)} / ${g.rows.length}종 완료</span></div></th></tr>${g.rows.map(row).join("")}</tbody>`).join("")}</table>` : `<p>${!items().length ? "세부 설정에서 이번 주에 갈 교역소를 선택해 주세요." : week ? "이번 주 교환을 모두 마쳤어요." : "교역품을 적재하면 필요한 재료가 표시돼요."}</p>`}`;
+      <div class="prephead"><p>${all.length}종 중 <b>${done(all)}종</b> 준비 완료${shown === sets && saved >= 1 ? `. 교환 재료를 모두 구매할 때보다 <b>${fmt(saved)}골드</b> 절약` : ""}</p>${segs("show", "보기", [["all", "전체"], ["todo", "남은 재료"], ["now", "지금 제작 가능"]], S.prep.show)}</div>
+      ${view.length ? "" : `<p class="hint">${S.prep.show === "now" ? "지금 가진 재료로 만들 수 있는 것이 없어요. 하위 재료의 보유 수량을 입력하면 여기에 나와요." : "여기 있는 재료를 모두 준비했어요."}</p>`}
+      <table class="prep"${view.length ? "" : " hidden"}><thead><tr><th>재료</th><th class="num">필요</th><th class="num">보유</th><th class="num">부족</th><th class="wide">조달</th></tr></thead>
+      ${view.map(g => `<tbody class="at-${g.id}"><tr class="group"><th colspan="5"><div><i class="mark">${groupIcon(g.id)}</i><b>${g.title}</b><span>${done(g.rows)} / ${g.rows.length}종 완료</span></div></th></tr>${g.list.map(row).join("")}</tbody>`).join("")}</table>` : `<p>${!items().length ? "세부 설정에서 이번 주에 갈 교역소를 선택해 주세요." : week ? "이번 주 교환을 모두 마쳤어요." : "교역품을 적재하면 필요한 재료가 표시돼요."}</p>`}`;
     if (at) {
       const back = twins(at.g, at.k)[at.n];
       if (back) { back.focus({ preventScroll: true }); if (back.tagName === "INPUT") { back.value = at.v; back.setSelectionRange(at.pos, at.pos); } }
@@ -505,22 +508,25 @@
     box.style.top = Math.max(12, Math.min(spot.top - 24, innerHeight - h - 12)) + "px";
   }
   function closeCard() { if (!card.length) return; card = []; drawCard(); if (history.state && history.state.card) { skip = true; history.back(); } }
+  // 만든 개수 칸의 처음 값: 지금 만들 수 있는 만큼, 없으면 모자란 만큼
+  const makeFor = (r, row, n, M) => row && row.short > 0 ? C.canMake(D, S.have, M, n, row.short) || row.short : r.out || 1;
   function drawCard() {
     const box = $("card"), n = card[card.length - 1];
     box.classList.toggle("open", !!n);
     if (!n) { box.innerHTML = ""; return; }
-    const r = D.recipes[n], M = market(), rows = C.prep(D, lines(), M, S.have), row = rows.find(x => x.name === n), need = row ? row.need : 0, from = [D.crops[n], ...(D.from[n] || []), D.shop.includes(n) && !D.from[n] && "상점에서 구매 가능"].filter(Boolean);
+    const r = D.recipes[n], M = market(), rows = C.prepAll(D, lines(), M, S.have), row = rows.find(x => x.name === n), need = row ? row.need : 0, from = [D.crops[n], ...(D.from[n] || []), D.shop.includes(n) && !D.from[n] && "상점에서 구매 가능"].filter(Boolean);
     const times = r && need ? Math.ceil(Math.max(0, row.short) / (r.out || 1)) : 0; // 모자란 만큼 만드는 횟수
-    const el = document.activeElement, typing = el && box.contains(el) && el.dataset.g === "have" ? [el.value, el.selectionStart] : null, choosing = el && box.contains(el) && el.dataset.g === "modes";
+    const el = document.activeElement, qtyNow = el && el.id === "makeQty" ? el.value : null, typing = el && box.contains(el) && el.dataset.g === "have" ? [el.value, el.selectionStart] : null, choosing = el && box.contains(el) && el.dataset.g === "modes";
     const uses = row ? row.uses : D.posts.flatMap(p => C.itemsOf(D, p.id)).filter(i => i.mats[n]).map(i => i.name).concat(Object.keys(D.recipes).filter(k => D.recipes[k].mats[n] && !k.startsWith("탈틴 농장")));
     box.innerHTML = `<div class="top"><div class="head">${card.length > 1 ? `<button type="button" class="text" data-act="cardback" aria-label="이전 재료">${back}</button>` : ""}<i class="pic">${ICONS.of(n)}</i><h2>${n}</h2><button type="button" class="text" data-act="cardclose" aria-label="닫기">${cross}</button></div>
         <div class="counts"><span>필요<b>${fmt(need)}</b></span><span>보유${stepper(n)}</span><span>부족<b class="${need && row.short <= 0 ? "ok" : ""}">${!need ? 0 : row.short > 0 ? fmt(row.short) : "완료"}</b></span></div></div>
-      <div class="body">${r ? `<h3><span class="skill">${r.skill}</span>${r.out ? ` 한 번에 ${r.out}개` : ""}</h3><ul>${Object.entries(r.mats).map(([m, c]) => `<li>${mat(m)}<span>${fmt(c)}개${times > 1 ? `<small>총 ${fmt(c * times)}개</small>` : ""}</span></li>`).join("")}</ul>${times > 1 ? `<p class="hint">부족분 ${fmt(row.short)}개, 제작 ${fmt(times)}회 필요</p>` : ""}` : ""}
+      <div class="body">${r ? `<h3><span class="skill">${r.skill}</span>${r.out ? ` 한 번에 ${r.out}개` : ""}</h3><ul>${Object.entries(r.mats).map(([m, c]) => `<li>${mat(m)}<span>${fmt(c)}개${times > 1 ? `<small>총 ${fmt(c * times)}개</small>` : ""}</span></li>`).join("")}</ul>${times > 1 ? `<p class="hint">부족분 ${fmt(row.short)}개, 제작 ${fmt(times)}회 필요</p>` : ""}<div class="making"><label class="field">만든 개수<input id="makeQty" inputmode="numeric" autocomplete="off" data-int="1" value="${makeFor(r, row, n, M)}"></label><button type="button" data-made="${n}">제작 완료</button></div><p class="hint">보유 수량에 더하고, 갖고 있던 하위 재료는 빼요.</p>` : ""}
         ${from.length || !r ? `<h3>${r ? "다른 획득처" : "획득처"}</h3>${from.length ? from.map(t => `<p>${t}</p>`).join("") : `<p>확인된 획득처가 없어요.</p>`}${D.from[n] ? `<p class="hint">유저 정보를 모은 내용으로, 게임과 다를 수 있어요.</p>` : ""}` : ""}
         ${D.crops[n] ? "" : `<h3>조달 방식</h3>${modeSelect({ name: n, method: row ? row.method : C.material(D, n, M).method })}<p class="cost">${advice({ name: n, method: C.material(D, n, M).method }, M)}</p>`}
         ${uses.length ? `<h3>사용처</h3><p>${uses.map(u => D.recipes[u] ? mat(u) : u).join(D.recipes[uses[0]] ? " " : ", ")}</p>` : ""}
         <div class="buttons more">${need ? `<button type="button" data-findmat="${n}">재료 준비에서 보기</button>` : ""}</div></div>`;
     placeCard();
+    if (qtyNow !== null) { const q = $("makeQty"); if (q) { q.focus({ preventScroll: true }); q.value = qtyNow; } }
     if (choosing) { const now = box.querySelector("[data-g=modes]"); if (now) now.focus({ preventScroll: true }); }
     if (typing) { const now = box.querySelector("[data-g=have]"); now.focus({ preventScroll: true }); now.value = typing[0]; now.setSelectionRange(typing[1], typing[1]); }
   }
@@ -690,10 +696,30 @@
   document.addEventListener("keydown", e => { if (e.key === "Tab" || e.key.startsWith("Arrow")) document.body.classList.add("keys"); });
   document.addEventListener("pointerdown", () => document.body.classList.remove("keys"));
 
+  // ---------- 제작 기록 ----------
+  let last = null, lastTimer = 0; // 방금 만든 것 { n, made, used, old 바뀌기 전 수량 }. 되돌릴 때 씀
+  function made(n, qty) {
+    if (!(qty > 0)) return;
+    const r = C.make(D, S.have, market(), n, qty);
+    last = { n, made: r.made, used: r.used, old: Object.fromEntries([n, ...Object.keys(r.used)].map(k => [k, S.have[k]])) };
+    S.have = r.have; refresh(); showLast();
+  }
+  const putBack = names => names.forEach(k => { if (last.old[k] === undefined) delete S.have[k]; else S.have[k] = last.old[k]; });
+  function showLast() {
+    const box = $("undo"), used = last ? Object.entries(last.used) : [];
+    clearTimeout(lastTimer);
+    box.hidden = !last;
+    if (!last) { box.innerHTML = ""; return; }
+    box.innerHTML = `<p><b>${last.n} ${fmt(last.made)}개</b> 제작${used.length ? `<small>${used.map(([m, c]) => `${m} ${fmt(c)}개`).join(", ")} 차감</small>` : ""}</p><button type="button" data-undo="all">되돌리기</button>${used.length ? `<button type="button" data-undo="keep">수량만 변경</button>` : ""}`;
+    lastTimer = setTimeout(forget, 15000);
+  }
+  function forget() { if (last) { last = null; showLast(); } }
+
   // 더하기, 빼기: 누르고 있으면 계속 바뀜. 다시 그려지는 단추 대신 재료 이름을 기억함
   let holding = 0;
   const stop = () => { clearTimeout(holding); holding = 0; };
   function step(n, by) {
+    forget(); // 수량을 직접 고치면 방금 만든 것은 더 되돌릴 수 없음
     S.have[n] = Math.max(0, (S.have[n] || 0) + by);
     if (!S.have[n]) delete S.have[n];
     refresh();
@@ -738,6 +764,13 @@
     if (d.tab === "sell") buildSell();
     if (d.tab === "goods") refresh();
     if (d.tab) { S.prep.tab = d.tab; showTab(true); save(); document.querySelector(`[data-tab="${d.tab}"]`).focus({ preventScroll: true }); }
+    if (d.show) { S.prep.show = d.show; refresh(); const same = document.querySelector(`[data-show="${d.show}"]`); if (same) same.focus({ preventScroll: true }); }
+    if (d.makenow) return made(d.name, Number(d.makenow));
+    if (d.made) { const v = read($("makeQty")); return made(d.made, v || 0); }
+    if (d.undo && last) {
+      putBack(d.undo === "all" ? Object.keys(last.old) : Object.keys(last.used)); // keep: 만든 개수는 두고 하위 재료만 돌려놓음
+      last = null; showLast(); refresh();
+    }
     if (d.view) { S.prep.view = d.view; S.prep.pick = ""; refresh(); }
     if ("pick" in d) { S.prep.pick = d.pick; refresh(); if (scrollY > $("hero").offsetHeight) toTop(); }
     if (d.topost) { Object.assign(S.prep, { tab: "prep", view: "post", pick: view === "all" ? d.topost : "", scope: items().some(i => i.post === d.topost && qtyOf(i)) ? "load" : "week" }); refresh(); showTab(true); }
@@ -752,6 +785,7 @@
     if (b.dataset.act === "market") loadPrices();
     if (b.dataset.act === "clear") { items().forEach(i => { S.qty[i.key] = 0; S.hand[i.post] = true; }); buildGoods(); refresh(); }
     if (d.done) {
+      forget();
       // 교환에 쓴 재료를 보유 수량에서 뺌
       const list = items().filter(i => i.post === d.done);
       list.forEach(i => Object.entries(i.mats).forEach(([m, n]) => { if (S.have[m]) S.have[m] = Math.max(0, S.have[m] - n * qtyOf(i)); }));
@@ -774,7 +808,13 @@
   const NUMBER_SELECTS = ["mastery"];
   document.addEventListener("input", e => {
     const el = e.target, { g, k, t, sell } = el.dataset;
+    if (el.id === "makeQty") return;
+    if (g === "have") forget();
     if (el.dataset.ready) {
+      const n = el.dataset.ready;
+      if (el.checked && "craftIt" in el.dataset) return made(n, Number(el.dataset.need) - (S.have[n] || 0));
+      if (!el.checked && last && last.n === n) { putBack(Object.keys(last.old)); last = null; showLast(); return refresh(); }
+      forget();
       if (el.checked) S.have[el.dataset.ready] = Math.max(S.have[el.dataset.ready] || 0, Number(el.dataset.need));
       else if (Number(el.dataset.before)) S.have[el.dataset.ready] = Number(el.dataset.before);
       else delete S.have[el.dataset.ready];

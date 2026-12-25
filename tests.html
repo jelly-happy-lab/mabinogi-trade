@@ -3,8 +3,8 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><details id="all"><summary>검사 목록</summary><ol id="list"></ol></details>
-<script src="js/data.js?v=42"></script><script src="js/calc.js?v=42"></script>
-<script src="js/move.js?v=42"></script><script src="js/auction.js?v=42"></script><script src="tools/collect-core.js?v=42"></script><script src="js/icons.js?v=42"></script>
+<script src="js/data.js?v=43"></script><script src="js/calc.js?v=43"></script>
+<script src="js/move.js?v=43"></script><script src="js/auction.js?v=43"></script><script src="tools/collect-core.js?v=43"></script><script src="js/icons.js?v=43"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -176,6 +176,15 @@ check("매물이 없으면 모름", C.buyPrice([], 3), null);
     window.mixes = ["필리아", "코르", "발레스"].flatMap(from => [true, false].map(st => { const goods = D.goods.filter(g => g.from === from), order = [...goods.filter(g => !g.limited).reverse(), ...(st ? goods.filter(g => g.limited) : [])]; return [from, st ? "한정 있음" : "없음", ...D.towns.filter(t => t !== from).map(to => { const m = C.mix(order, cap, g => (base(to, g) - g.buy) * 1.15); return `${to} ${Math.round(m.total)} / ${Math.round(m.bottomTotal)} [${m.best.map(x => x.g.name + x.qty)}]`; })]; }));
   }
   check("일반교역: 고급 임프 보증서는 차익에 150%", Math.round(C.haul(D, by("러블리 포션"), { slots: 1, weight: 1200 }, base, { ...b, guarantee: "imp2" }, {}, 5).towns.find(r => r.town === "필리아").profit), Math.round(199 * 25 * 2.65 + 1500));
+}
+{ // 제작 기록
+  const m = mk({ supply: "own" }), bolt = "발리스타용 독 묻은 와이번 볼트", L = n => [{ item: { name: "가", mats: { [n]: 1 } }, qty: 16 }];
+  check("제작: 은판 16개를 만들면 은괴 20개 중 16개가 빠짐", C.make(D, { "은괴": 20 }, m, "은판", 16), { have: { "은괴": 4, "은판": 16 }, made: 16, used: { "은괴": 16 } });
+  check("제작: 가진 하위 재료가 모자라면 있는 만큼만 뺌", C.make(D, { "은괴": 5 }, m, "은판", 16).have, { "은판": 16 });
+  check("제작: 한 번에 3개 나오는 볼트 10개는 4번 만들어 12개", [C.make(D, { "나무장작": 9 }, m, bolt, 10).made, C.make(D, { "나무장작": 9 }, m, bolt, 10).used], [12, { "나무장작": 4 }]);
+  check("지금 제작 가능: 재료만큼, 모자란 만큼까지만", [C.canMake(D, { "은괴": 5 }, m, "은판", 16), C.canMake(D, { "은괴": 50 }, m, "은판", 16), C.canMake(D, {}, m, "은판", 16), C.canMake(D, { "은괴": 5 }, m, "은판", 0)], [5, 16, 0, 0]);
+  const all = C.prepAll(D, L("은판"), m, { "은판": 16 });
+  check("상위 재료를 다 갖춰도 하위 재료가 목록에 완료로 남음", all.map(r => [r.name, r.short, !!r.covered]), [["은판", 0, false], ["은괴", 0, true]]);
 }
 window.moveCheck = (async () => {
   const kept = { "mabi-trade-v1": { have: { "은판": 3 }, prices: { "은판": 5, "동판": 7 }, auto: { "은판": 1 }, top: { dest: "발레스" } }, "mabi-auction-favs": ["실리엔"], "mabi-auction-goals": { "실리엔": 900 } };

@@ -314,6 +314,13 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px
 [data-move=send] { margin: 8px 0 16px; } .movein { display: grid; grid-template-columns: minmax(0, 420px) auto; justify-content: start; align-items: end; } .movein > button { min-height: 40px; background: #fff; box-shadow: inset 0 0 0 1px var(--edge); }
 .ask { max-width: 380px; padding: 24px; border: 0; border-radius: 18px; background: #fff; color: var(--ink); box-shadow: 0 18px 50px #35274a40; } .ask::backdrop { background: #35274a55; } .ask h2 { margin: 0 0 8px; font-size: 19px; } .ask p { margin: 0 0 18px; }
 
+/* 제작 기록 */
+.prephead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 18px; } .prephead .segs { margin-right: 0; }
+.makenow { display: block; min-height: 32px; margin-top: 7px; padding: 3px 12px; border-radius: 10px; font-size: 13.500px; font-weight: 600; }
+.making { display: flex; align-items: end; gap: 8px; margin-top: 14px; } .making .field { flex: 0 1 130px; } .making + .hint { margin-top: 6px; } .making button { background: #fff; box-shadow: inset 0 0 0 1px var(--edge); min-height: 40px; }
+#undo { position: fixed; left: 50%; bottom: 22px; z-index: 6; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); padding: 12px 14px 12px 20px; border-radius: 16px; background: var(--ink); color: #fff; box-shadow: 0 12px 34px #35274a55; transform: translateX(-50%); } #undo[hidden] { display: none; }
+#undo p { margin-right: 10px; } #undo small { display: block; margin-top: 1px; color: #d9cbe6; font-size: 13px; } #undo button { flex: none; min-height: 36px; background: #ffffff24; color: #fff; } @media (hover: hover) { #undo button:hover { background: #ffffff3d; } }
+
 /* 일반교역 */
 .restock { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 18px 0 0; } .restock b { font-size: 21px; font-variant-numeric: tabular-nums; }
 .haulset { max-width: 760px; margin: 16px 0 6px; }
@@ -361,6 +368,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px
   #tabs { gap: 14px; } #tabs button { padding-inline: 0; font-size: 14px; }
   .rank li { grid-template-columns: 72px 1fr 78px 74px; gap: 2px 8px; padding: 6px 0; } .rank .trip { grid-column: 3; grid-row: 2; font-size: 12.500px; } .rank em, .rank button { grid-column: 4; grid-row: 1; } .rank em, .rank button { padding: 0; font-size: 12.500px; } .rank .sum { font-size: 14px; }
   .towns { padding: 14px; } .towngrid { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, auto); }
+  .prephead .segs { margin-left: -11px; } #undo { bottom: 12px; flex-wrap: wrap; padding: 12px 14px; width: calc(100vw - 24px); } #undo p { flex: 1 0 100%; margin: 0; } #undo button { flex: 1; }
   .mixes { grid-template-columns: 1fr; } .panel { padding: 16px; } .stops select { width: calc(50% - 4px); } .legs li { grid-template-columns: 1fr auto; padding: 12px 0; } .legs span { grid-area: 2 / 1; } .legs small { grid-area: 2 / 2; }
   .bar { gap: 6px 10px; flex-wrap: nowrap; } .bar h1 { font-size: 19px; white-space: nowrap; } .bar nav { gap: 11px; } .bar nav a { font-size: 14px; white-space: nowrap; padding-inline: 0; margin-right: 0; } #quickOpen { margin-left: auto; }
   .hauldetail .rank input { padding-inline: 6px 24px; font-size: 14px; }

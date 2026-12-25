@@ -360,6 +360,37 @@ window.CALC = (function () {
   }
 
   /*
+    준비 목록 전체. 상위 재료를 다 갖춰서 이제 만들 필요가 없는 하위 재료도 covered 로 남김 (목록에서 갑자기 사라지지 않게)
+    순서도 아무것도 갖지 않았을 때와 같음
+  */
+  function prepAll(data, lines, market, have) {
+    const now = prep(data, lines, market, have);
+    return prep(data, lines, market, {}).map(f => now.find(r => r.name === f.name) || { ...f, need: 0, short: 0, covered: true });
+  }
+
+  const rateOf = (market, name) => (market.rates[name] === undefined ? 100 : market.rates[name]) / 100;
+  // 가진 하위 재료로 지금 만들 수 있는 개수. short(모자란 개수)를 채우는 만큼까지만
+  function canMake(data, have, market, name, short) {
+    const r = data.recipes[name], rate = rateOf(market, name), out = r ? r.out || 1 : 0;
+    if (!r || short <= 0 || rate <= 0) return 0;
+    const times = Math.min(...Object.entries(r.mats).map(([m, n]) => Math.floor((have[m] || 0) / n)));
+    return Math.min(Math.floor(times * out * rate), Math.ceil(short / out) * out);
+  }
+  /*
+    qty 개를 만든 것으로 적음. 하위 재료는 가진 만큼만 뺌 (적어 두지 않은 재료로 만들 수도 있음)
+    한 번에 여러 개가 나오는 것은 만드는 횟수를 올림해서 나온 만큼 더함. 돌려주는 값: { have, made, used: {재료: 뺀 개수} }
+  */
+  function make(data, have, market, name, qty) {
+    const r = data.recipes[name], out = r.out || 1, rate = rateOf(market, name) || 1, times = Math.ceil(qty / out), next = { ...have }, used = {}, made = times * out;
+    Object.entries(r.mats).forEach(([m, n]) => {
+      const u = Math.min(have[m] || 0, Math.ceil(times / rate * n - 1e-9));
+      if (u) { used[m] = u; next[m] = have[m] - u; if (!next[m]) delete next[m]; }
+    });
+    next[name] = (have[name] || 0) + made;
+    return { have: next, made, used };
+  }
+
+  /*
     교역소마다 내야 하는 재료. 앞 교역소부터 가진 재료를 나눠 씀
     upto: 이 교역소까지 다 내려면 가지고 있어야 하는 개수, before: 바로 앞 교역소까지의 개수
   */
@@ -420,5 +451,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, haul, mix, routes, restock, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();
