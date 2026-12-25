@@ -10,7 +10,7 @@ for (const f of ["../js/data.js", "../js/calc.js", "../js/auction.js", "./collec
 
 const read = name => { try { return JSON.parse(fs.readFileSync(`${dir}/${name}`, "utf8")); } catch { return null; } };
 const write = (name, v) => fs.writeFileSync(`${dir}/${name}`, JSON.stringify(v));
-const old = read("prices.json") || {}, market = read("market.json"), equip = read("equip.json"), dye = read("dye.json"), now = Date.now();
+const old = read("prices.json") || {}, market = read("market.json"), gear = read("gear.json"), dye = read("dye.json"), now = Date.now();
 
 let last = 0;
 async function list(query, cursor) {
@@ -30,14 +30,14 @@ async function list(query, cursor) {
 // 전체를 받을 시각이거나 아직 목록이 없으면 전체, 아니면 재료만. 횟수가 모자라면 재료만 받음
 const all = (process.env.MODE === "all" || !market) && COLLECT.canScan(old, market, now), job = { D: DATA, C: CALC, old, now, list };
 // 장비 옵션이 아직 없으면 전체를 받기 전에 쪽이 적은 장비 분류만 먼저 받음. 염색 색상은 전체를 받을 때 함께 모음
-const only = !all && !equip ? COLLECT.EQUIP_SMALL : null;
+const only = !all && !gear && COLLECT.room(old, now) >= 60 ? COLLECT.EQUIP_SMALL : null;
 let prices;
 if (all || only) {
-  const r = await COLLECT.scan({ ...job, market, equip, dye, only });
-  prices = r.prices; write("market.json", r.market); write("equip.json", r.equip);
+  const r = await COLLECT.scan({ ...job, market, gear, dye, only });
+  prices = r.prices; write("market.json", r.market); write("gear.json", r.gear);
   if (r.dye.t) write("dye.json", r.dye);
   console.log(`염색 색상 ${r.dye.rows.length}줄`);
-  console.log(`장비 옵션 ${r.equip.rows.length}줄`);
+  console.log(`장비 옵션 ${r.gear.rows.length}줄`);
   console.log(`경매장 전체: 아이템 ${r.market.items.length}종, 이번에 받은 분류 ${r.market.cats.filter(c => c.t === now).length}개`);
 } else prices = await COLLECT.run(job);
 const { stop, ...save } = prices, rec = Object.values(save.items);

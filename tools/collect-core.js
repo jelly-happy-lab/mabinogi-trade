@@ -78,17 +78,16 @@ window.COLLECT = (function () {
     return BY_DISPLAY.includes(i.auction_item_category) ? i.item_display_name || i.item_name : i.item_name;
   }
 
-  // 장비 한 개의 세공과 인챈트. "최대 공격력 15 레벨", "최대 공격력(15레벨:30 증가)", "날카로운 (랭크 E)"
+  /*
+    장비 한 개의 옵션을 "종류|구분|값|설명" 글자로. 화면에서 다시 나눠 보여 줌
+    내구력과 숙련은 매물마다 달라서 빼고, 색상은 따로 둠. 인챈트, 세공, 개조, 에르그처럼 값이 달라지는 옵션이 없으면 빈 목록 (최저가는 market 에 있음)
+  */
+  const PLAIN = /^(내구력|숙련)/, WORTH = /인챈트|세공|에르그|개조|세트/;
   function optionsOf(i) {
-    const out = [];
-    (i.item_option || []).forEach(o => {
-      const v = String(o.option_value || "").trim();
-      if (o.option_type === "세공 옵션") {
-        const m = v.match(/^(.+?)\s*\(?\s*(\d+)\s*레벨/);
-        if (m) out.push(["세공:" + m[1].trim(), Number(m[2])]);
-      } else if (o.option_type === "인챈트" && v) out.push([`${o.option_sub_type === "접미" ? "접미" : "접두"}:${v}`, 0]);
-    });
-    return out;
+    const list = (i.item_option || []).filter(o => o.option_type && !PLAIN.test(o.option_type) && !/색상/.test(`${o.option_type} ${o.option_sub_type || ""}`));
+    if (!list.some(o => WORTH.test(o.option_type))) return [];
+    const text = v => v === null || v === undefined ? "" : String(v).replace(/\|/g, "/").trim();
+    return list.map(o => [o.option_type, o.option_sub_type, [text(o.option_value), text(o.option_value2)].filter(Boolean).join(" ~ "), o.option_desc].map(text).join("|"));
   }
 
   // 염색 앰플 한 개의 색. AUCTION(js/auction.js)의 색상 읽기를 함께 씀
@@ -99,25 +98,28 @@ window.COLLECT = (function () {
   }
 
   // 하루에 남은 횟수로 경매장 전체를 받을 수 있는지 (지난번에 든 횟수에 여유를 더함)
-  const canScan = (old, market, now) => DAY_MAX - usedOf(old, now).reduce((s, c) => s + c.n, 0) >= ((market && market.pages) || 330) + 15;
+  const room = (old, now) => DAY_MAX - usedOf(old, now).reduce((s, c) => s + c.n, 0);
+  const canScan = (old, market, now) => room(old, now) >= ((market && market.pages) || 330) + 15;
 
   /*
     경매장 전체를 분류별로 받아 아이템별 최저가와 매물 수로 정리. 재료 시세도 함께 새로 계산함
     끝까지 받지 못한 분류는 지난 자료를 그대로 둠
     market: { updated, pages, cats: [{ name, t }], items: [[이름, 분류 번호, 최저가, 매물 수, 총 개수]] }
-    equip: { cats: [{ name, t }], names: [장비 이름], opts: ["세공:이름" 또는 "접두:이름 (랭크)"], rows: [[이름 번호, 분류 번호, 옵션 번호, 레벨, 최저가, 매물 수]] }
+    gear: { cats: [{ name, t }], names: [장비 이름], opts: ["종류|구분|값|설명"], rows: [[이름 번호, 분류 번호, 최저가, 매물 수, [옵션 번호], 색상 코드]] }
+      옵션이 모두 같은 장비를 한 줄로 묶음. 색상은 그중 가장 싼 매물의 것
     dye: { t, names: [이름], rows: [[이름 번호, 색상 코드, 최저가, 매물 수]], other: [색을 읽지 못한 옵션 예시] }
     only: 이 분류만 받고 나머지는 지난 자료를 둠
   */
-  async function scan({ D, C, old, market, equip, dye, now, list, only }) {
+  async function scan({ D, C, old, market, gear: hadGear, dye, now, list, only }) {
     const s = start({ D, C, old, now }), before = market || { cats: [], items: [] };
     const cats = CATS.map(name => { const o = before.cats.find(c => c.name === name); return { name, t: o && now - o.t < 30 * DAY ? o.t : 0 }; });
     let dyes = dye || { t: 0, names: [], rows: [], other: [] };
-    const rows = [], mats = {}, gear = new Map(), had = equip || { cats: [], names: [], opts: [], rows: [] };
+    const rows = [], mats = {}, gear = new Map(), had = hadGear || { cats: [], names: [], opts: [], rows: [] };
     const gearCats = EQUIP.map(name => { const o = had.cats.find(c => c.name === name); return { name, t: o && now - o.t < 30 * DAY ? o.t : 0 }; });
-    const keep = (name, cat, opt, level, min, n) => {
-      const k = [name, cat, opt, level].join("|"), g = gear.get(k);
-      if (g) { g[4] = Math.min(g[4], min); g[5] += n; } else gear.set(k, [name, cat, opt, level, min, n]);
+    const keep = (name, cat, min, n, opts, tint) => {
+      const k = [name, cat, ...opts].join("\n"), g = gear.get(k);
+      if (!g) gear.set(k, [name, cat, min, n, opts, tint]);
+      else { if (min < g[2]) { g[2] = min; g[5] = tint; } g[3] += n; }
     };
     let used = 0, stop = "";
     for (let c = 0; c < CATS.length; c++) {
@@ -131,7 +133,10 @@ window.COLLECT = (function () {
           r.items.forEach(i => {
             const k = label(i), g = got.get(k) || [k, c, Infinity, 0, 0];
             g[2] = Math.min(g[2], i.auction_price_per_unit); g[3]++; g[4] += i.item_count; got.set(k, g);
-            if (e >= 0) new Map(optionsOf(i).map(o => [o.join("|"), o])).forEach(([opt, level]) => found.push([i.item_name, e, opt, level, i.auction_price_per_unit, 1]));
+            if (e >= 0) {
+              const opts = optionsOf(i);
+              if (opts.length) found.push([i.item_name, e, i.auction_price_per_unit, 1, opts, AUCTION.colorsOf(i).slice(0, 3).map(t => AUCTION.hexOf(t).slice(1)).join("")]);
+            }
             if (CATS[c] === DYE) {
               const hex = dyeOf(i), k2 = i.item_name + "|" + hex, d = tint.get(k2) || [i.item_name, hex, Infinity, 0];
               if (hex) { d[2] = Math.min(d[2], i.auction_price_per_unit); d[3]++; tint.set(k2, d); }
@@ -151,19 +156,19 @@ window.COLLECT = (function () {
         }
         Object.entries(seen).forEach(([n, l]) => { mats[n] = (mats[n] || []).concat(l); });
       } else if (cats[c].t) rows.push(...before.items.filter(r => before.cats[r[1]].name === CATS[c]).map(r => [r[0], c, ...r.slice(2)]));
-      if (!done && e >= 0 && gearCats[e].t) had.rows.filter(r => had.cats[r[1]].name === CATS[c]).forEach(r => keep(had.names[r[0]], e, had.opts[r[2]], r[3], r[4], r[5]));
+      if (!done && e >= 0 && gearCats[e].t) had.rows.filter(r => had.cats[r[1]].name === CATS[c]).forEach(r => keep(had.names[r[0]], e, r[2], r[3], r[4].map(o => had.opts[o]), r[5]));
     }
     Object.keys(mats).forEach(n => { s.items[n] = price(C, mats[n], s.need[n], now); });
     // 모든 분류를 끝까지 봤는데도 없던 재료는 매물 없음
     if (!stop && !only) Object.keys(s.need).filter(n => !mats[n]).forEach(n => { s.items[n] = { p: null, t: now }; });
-    return { prices: finish(s, now, used, stop), market: { source: "Data based on NEXON Open API", updated: now, pages: stop || only ? before.pages || 0 : used, cats, items: rows }, equip: pack(), dye: dyes };
+    return { prices: finish(s, now, used, stop), market: { source: "Data based on NEXON Open API", updated: now, pages: stop || only ? before.pages || 0 : used, cats, items: rows }, gear: pack(), dye: dyes };
     // 같은 글자를 되풀이하지 않게 번호로 바꿈
     function pack() {
       const names = [], opts = [], id = (list, map, v) => { if (!map.has(v)) { map.set(v, list.length); list.push(v); } return map.get(v); }, a = new Map(), b = new Map();
-      const packed = [...gear.values()].map(g => [id(names, a, g[0]), g[1], id(opts, b, g[2]), g[3], g[4], g[5]]);
+      const packed = [...gear.values()].map(g => [id(names, a, g[0]), g[1], g[2], g[3], g[4].map(o => id(opts, b, o)), g[5]]);
       return { source: "Data based on NEXON Open API", cats: gearCats, names, opts, rows: packed };
     }
   }
 
-  return { run, scan, canScan, due, names, label, optionsOf, CATS, EQUIP, EQUIP_SMALL, DYE, DAY_MAX };
+  return { run, scan, canScan, room, due, names, label, optionsOf, CATS, EQUIP, EQUIP_SMALL, DYE, DAY_MAX };
 })();
