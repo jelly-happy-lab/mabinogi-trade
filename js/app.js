@@ -10,8 +10,9 @@
 
   // ---------- 저장 ----------
   const defaults = () => ({
-    top: { dest: "코르", grade: "ok", rate: null, minutes: null, weather: "" },
-    posts: ["pera"],
+    top: { dest: "코르", grade: "ok", rate: null, minutes: null, weather: "",
+      supply: "own", fill: "tier" }, // supply: 재료 조달 (own 직접 준비, mix 싼 쪽, buy 모두 구매), fill: 채우는 순서 (tier 상위 티어부터, profit 최대 이익)
+    go: { pera: true, calida: true, karu: true, oasis: true, scathach: false }, // 일주일에 한 번씩 가는 교역소
     load: { transport: "alpaca", partner: "none", grandmaster: true, cover: false, extraSlots: null, extraWeight: null },
     bonus: { mastery: 15, harmony: null, william: null, other: null, guarantee: "imp2", double: false },
     guaranteePrice: {},
@@ -23,18 +24,17 @@
     towns: {}, // 교역소마다 따로 정한 판매처. 없으면 첫 화면의 목적지
     left: {},  // 이번 주 남은 교환 횟수
     qty: {},   // 실을 개수
-    hand: {},  // 실을 개수를 직접 정한 교역소. 여기에 없으면 최대 이익으로 저절로 채움
+    hand: {},  // 실을 개수를 직접 정한 교역소. 여기에 없으면 정한 순서로 저절로 채움
     have: {},  // 가진 재료 개수
     // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주. base: 기본값을 바꾼 차례. sell: 판매처 비교에서 고른 교역품
-    prep: { tab: "goods", scope: "load", view: "skill", pick: "", week: null, base: 1, sell: "" }
+    prep: { tab: "prep", scope: "load", view: "skill", pick: "", week: null, base: 1, sell: "" }
   });
   let S = defaults();
   let canSave = true;
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "null");
     if (saved) Object.keys(S).forEach(k => {
-      if (Array.isArray(S[k])) { if (Array.isArray(saved[k])) S[k] = saved[k].filter(p => D.posts.some(x => x.id === p)); }
-      else Object.assign(S[k], saved[k]);
+      Object.assign(S[k], saved[k]);
     });
     // 예전의 눈 켜기, 끄기 설정을 날씨로 옮김
     if (saved && saved.top && typeof saved.top.snow === "boolean") S.top.weather = saved.top.snow ? "snow" : "clear";
@@ -46,23 +46,28 @@
   } catch (e) { S = defaults(); }
   // 넥슨 데이터는 30일 안에 새로 받아야 해서, 오래된 자동 시세는 비움
   Object.keys(S.auto).forEach(n => { if (Date.now() - S.auto[n] > 30 * 864e5) { delete S.auto[n]; delete S.prices[n]; } });
-  // 교역소 선택은 저장하지 않음. 새 창은 늘 첫 교역지인 페라로 시작하고, 같은 창에서는 새로고침하거나 경매장에 다녀와도 그대로 둠
-  const PICK = "mabi-trade-posts";
-  S.posts = ["pera"];
-  try { S.posts = JSON.parse(sessionStorage.getItem(PICK)).filter(p => D.posts.some(x => x.id === p)); } catch (e) { S.posts = ["pera"]; }
+  // 보고 있는 교역소. "all" 은 이번 주에 가는 곳 전체. 새 창은 늘 전체로 시작하고, 같은 창에서는 새로고침하거나 경매장에 다녀와도 그대로 둠
+  const PICK = "mabi-trade-view", okView = v => v === "all" || D.posts.some(p => p.id === v);
+  let view = "all";
+  try { view = sessionStorage.getItem(PICK); } catch (e) { /* 전체로 시작 */ }
+  if (!okView(view)) view = "all";
+  const TABS = [["prep", "재료 준비"], ["goods", "교역품"], ["sell", "판매처 비교"], ["mats", "재료 시세"], ["load", "세부 설정"]];
+  const okTab = t => TABS.some(x => x[0] === t);
+  const inUrl = () => location.hash.slice(2); // "#/goods" 처럼. "#goods" 로 하면 브라우저가 그 칸으로 화면을 내림
+  S.prep.tab = okTab(inUrl()) ? inUrl() : "prep";
   // 제작법이 없는 재료는 제작으로 고를 수 없음
   Object.keys(S.modes).forEach(n => { if (S.modes[n] === "craft" && !D.recipes[n]) delete S.modes[n]; });
   let quiet = false; // 다른 창의 값을 받아 그릴 때는 다시 저장하지 않음 (두 창이 주고받기를 반복하지 않게)
   function save() {
     if (quiet) return;
-    try { localStorage.setItem(KEY, JSON.stringify({ ...S, posts: undefined })); } catch (e) { canSave = false; }
-    try { sessionStorage.setItem(PICK, JSON.stringify(S.posts)); } catch (e) { /* 새로고침 때 페라로 돌아갈 뿐 */ }
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; }
+    try { sessionStorage.setItem(PICK, view); } catch (e) { /* 새로고침 때 전체로 돌아갈 뿐 */ }
   }
 
   // ---------- 도우미 ----------
   const fmt = n => Math.round(n).toLocaleString("ko-KR");
   const gold = n => n === null ? "미입력" : fmt(n);
-  const chosen = () => D.posts.filter(p => S.posts.includes(p.id)).map(p => p.id); // 정해진 순서. S.posts 는 고른 순서
+  const chosen = () => D.posts.filter(p => view === "all" ? S.go[p.id] : p.id === view).map(p => p.id);
   const items = () => chosen().flatMap(p => C.itemsOf(D, p));
 
   const leftOf = i => S.left[i.key] === undefined ? i.limit : S.left[i.key];
@@ -75,7 +80,8 @@
   const townPrice = (town, i) => typedAt(town, i) !== null ? typedAt(town, i) : sharedAt(town, i); // 판매처 비교에는 참고값을 쓰지 않음
   const priceOf = i => typed(i) !== null ? typed(i) : refOf(i);
   const guaranteeCost = id => { const own = S.guaranteePrice[id], g = D.guarantees.find(x => x.id === id); return id === "none" ? 0 : own !== undefined && own !== null ? own : S.prices[g.item] === undefined ? null : S.prices[g.item]; };
-  const market = () => ({ prices: S.prices, modes: S.modes, rates: S.rates });
+  const market = () => ({ prices: S.prices, modes: S.modes, rates: S.rates, supply: S.top.supply });
+  const real = () => ({ prices: S.prices, modes: {}, rates: S.rates, supply: "mix" }); // 구매가와 제작비를 견줄 때: 재료를 모두 돈으로 셈
   const bonuses = () => ({ ...S.bonus, harmony: S.bonus.harmony || 0, william: S.load.partner === "william" && partnerOk() ? S.bonus.william || 0 : 0, other: S.bonus.other || 0 });
   const partnerOk = () => D.transports.find(t => t.id === S.load.transport).partner;
   const lines = () => items().map(item => ({ item, qty: qtyOf(item), price: priceOf(item) }));
@@ -93,7 +99,6 @@
     options.map(o => `<option value="${o[0]}"${String(S[g][k]) === String(o[0]) ? " selected" : ""}>${o[1]}</option>`).join("") + "</select>";
   const check = (g, k, text) => `<label><input type="checkbox" data-g="${g}" data-k="${k}"${S[g][k] ? " checked" : ""}>${text}</label>`;
 
-  const TABS = [["goods", "교역품"], ["sell", "판매처 비교"], ["prep", "재료 준비"], ["mats", "재료 시세"], ["load", "세부 설정"]];
   const METHOD = { buy: "구매", craft: "제작", own: "직접 획득" };
 
   // 이름이 많으면 앞의 몇 개만
@@ -114,17 +119,20 @@
 
   // ---------- 입력칸 그리기 ----------
   function buildSettings() {
-    $("posts").innerHTML = D.posts.map(p =>
-      `<button type="button" data-post="${p.id}" aria-pressed="${S.posts.includes(p.id)}">${p.name}</button>`).join("") + `<button type="button" data-act="circuit">스카하 외 전체</button><button type="button" data-act="none">선택 해제</button>`;
+    drawPosts();
     const card = (title, control) => `<label class="card"><span>${title}</span>${control}</label>`;
     $("setup").innerHTML = card(`운송수단 <i id="capText"></i>`, select("load", "transport", D.transports.map(t => [t.id, t.name]), "운송수단"))
       + card("파트너", `<b id="alone" hidden>알파카는 혼자 가요</b>` + select("load", "partner", D.partners.map(p => [p.id, p.name]), "파트너"))
       + `<label class="card tickcard"><span>그랜드마스터 상인</span><b><input type="checkbox" data-g="load" data-k="grandmaster"${S.load.grandmaster ? " checked" : ""}>+1칸, +100</b></label>`
       + card(`보증서 <i id="guaranteeText"></i>`, select("bonus", "guarantee", D.guarantees.map(g => [g.id, g.name]), "보증서"))
       + card("목적지", select("top", "dest", D.towns.map(t => [t, t]), "판매할 목적지"))
+      + card("재료 조달", select("top", "supply", [["own", "직접 준비"], ["mix", "싼 쪽으로"], ["buy", "모두 구매"]], "재료 조달"))
+      + card("채우는 순서", select("top", "fill", [["tier", "상위 티어부터"], ["profit", "최대 이익"]], "짐을 채우는 순서"))
       + card("날씨", select("top", "weather", SCENE.WEATHER, "첫 화면 날씨"));
 
     $("load").innerHTML = `<div class="head"><h2>세부 설정</h2><span id="loadSummary"></span></div>
+      <h3>이번 주에 갈 교역소</h3>
+      <div class="checks">${D.posts.map(p => check("go", p.id, p.name)).join("")}</div>
       <h3>적재량</h3>
       <div class="fields">
         ${field("추가 칸", num("load", "extraSlots", "그 밖의 추가 칸", 30))}
@@ -154,6 +162,11 @@
     buildGuarantee();
   }
 
+  // 교역소 고르기: 누른 곳만 보여 줌
+  function drawPosts() {
+    $("posts").innerHTML = [["all", "전체"], ...D.posts.map(p => [p.id, p.name])].map(([id, t]) => `<button type="button" data-post="${id}" aria-pressed="${view === id}">${t}</button>`).join("");
+  }
+
   function buildGuarantee() {
     const id = S.bonus.guarantee;
     $("guaranteeField").innerHTML = id === "none" ? "" : field("보증서 가격 (비우면 경매장 시세)", num("guaranteePrice", id, "보증서 가격"));
@@ -162,7 +175,7 @@
   function buildGoods() {
     const list = items();
     $("goods").innerHTML = `<div class="head"><h2>교역품</h2><div class="buttons">
-        <button type="button" data-act="tier">상위 티어부터 채우기</button>
+        <button type="button" data-act="fill">다시 채우기</button>
         <button type="button" data-act="clear">비우기</button>
         <button type="button" data-act="week">횟수 초기화</button></div></div>
       <div id="messages" aria-live="polite"></div>
@@ -171,10 +184,10 @@
         ${g.map(i => `<tr><td class="name withpic big"><i class="pic">${ICONS.of(i.name)}</i><span class="tier t${i.tier}">T${i.tier}</span>${i.name}<small class="mats">${Object.entries(i.mats).map(([m, n]) => `<span><i>${ICONS.of(m)}</i>${m} ${n}</span>`).join("")}</small><small>무게 ${i.weight}, 한 칸 ${i.stack}개</small><small data-best="${i.key}"></small></td>
           <td class="num" data-l="남은 횟수"><input inputmode="numeric" data-g="left" data-k="${i.key}" data-t="num" data-max="${i.limit}" data-int="1" aria-label="${i.name} 남은 교환 횟수" value="${leftOf(i)}"></td>
           <td class="num" data-l="판매 시세"><input inputmode="decimal" data-sell="${i.key}" aria-label="${i.name} 판매 시세" placeholder="${refOf(i) ? fmt(refOf(i)) : "두카트"}" value="${typed(i) === null ? "" : typed(i).toLocaleString("ko-KR")}"></td>
-          <td class="num" data-l="개당 재료비"><span data-cost="${i.key}"></span></td><td class="num" data-l="개당 손익"><span data-gain="${i.key}"></span><small data-ducat="${i.key}"></small></td>
+          <td class="num" data-l="개당 재료비"><span data-cost="${i.key}"></span></td><td class="num" data-l="개당 남는 골드"><span data-gain="${i.key}"></span><small data-ducat="${i.key}"></small></td>
           <td class="num" data-l="적재 수량"><input inputmode="numeric" data-g="qty" data-k="${i.key}" data-t="num" data-int="1" data-max="${i.limit}" aria-label="${i.name} 실을 개수" value="${qtyOf(i) || ""}"></td></tr>`).join("")}</tbody>`; }).join("")}
       </table>
-      <p class="hint">시세는 보너스 적용 전 개당 가격이고, 교환 완료를 누르면 남은 횟수와 보유 재료에서 차감돼요. 남은 횟수는 매주 목요일 오전 7시에 초기화돼요.</p>` : `<p>교역소를 선택해 주세요.</p>`}`;
+      <p class="hint">시세는 보너스 적용 전 개당 가격이고, 교환 완료를 누르면 남은 횟수와 보유 재료에서 차감돼요. 남은 횟수는 매주 목요일 오전 7시에 초기화돼요.</p>` : `<p>이번 주에 갈 교역소를 세부 설정에서 골라 주세요.</p>`}`;
   }
 
   function buildMats() {
@@ -188,23 +201,23 @@
         <td class="num wide" data-l="적용 가격"><b data-pick="${n}"></b></td></tr>`;
     };
     const body = (title, names) => names.length ? `<tbody><tr class="group"><th colspan="5"><div><b>${title}</b><span>${names.length}종</span></div></th></tr>${names.map(row).join("")}</tbody>` : "";
-    $("mats").innerHTML = `<div class="head"><h2>재료 시세</h2>${main.length ? `<button type="button" data-act="market">경매장 시세 적용</button>` : ""}</div>
+    $("mats").innerHTML = `<div class="head"><h2>재료 시세</h2>${main.length ? `<button type="button" data-act="market">최신 시세 불러오기</button>` : ""}</div>
       <p id="marketMsg" role="status">${marketText}</p>
-      ${main.length ? `<p class="hint">구매가는 필요한 수량을 낮은 가격부터 샀을 때의 평균가예요.</p>
-      <table><thead><tr><th>재료</th><th class="num">구매가</th><th class="num">제작비</th><th class="num">성공률 (%)</th><th class="num wide">적용 가격</th></tr></thead>${body("교환 재료", main)}${body("제작 재료", sub)}</table>` : `<p>교역소를 선택해 주세요.</p>`}`;
+      ${main.length ? `<p class="hint">구매가는 필요한 수량을 낮은 가격부터 샀을 때의 평균가이고, 제작비는 만드는 데 드는 재료를 모두 돈으로 셌을 때의 값이에요. 적용 가격이 재료비 계산에 쓰여요.</p>
+      <table><thead><tr><th>재료</th><th class="num">구매가</th><th class="num">제작비</th><th class="num">성공률 (%)</th><th class="num wide">적용 가격</th></tr></thead>${body("교환 재료", main)}${body("제작 재료", sub)}</table>` : `<p>이번 주에 갈 교역소를 세부 설정에서 골라 주세요.</p>`}`;
   }
 
   // ---------- 결과 갱신 ----------
   const fillNote = {}; // 교역소별로 저절로 채울 때 뺀 교역품
   let filled = "";
-  // 직접 정하지 않은 교역소의 짐을 최대 이익으로 채움. 시세나 설정이 바뀌면 다시 채움
+  // 직접 정하지 않은 교역소의 짐을 정한 순서로 채움. 시세나 설정이 바뀌면 다시 채움
   function autoFill() {
     const rate = S.top.rate === null ? D.assumedRate : S.top.rate, cap = C.capacity(D, S.load), ids = chosen().filter(id => !S.hand[id]);
-    const now = JSON.stringify([ids, S.top.dest, S.towns, S.top.rate, S.load, S.bonus, S.left, S.sell, S.prices, S.modes, S.rates]);
+    const now = JSON.stringify([ids, S.top.dest, S.towns, S.top.rate, S.top.supply, S.top.fill, S.load, S.bonus, S.left, S.sell, S.prices, S.modes, S.rates]);
     if (now === filled) return;
     filled = now;
     ids.forEach(id => {
-      const list = C.itemsOf(D, id), r = fillNote[id] = C.bestFill(D, list.map(item => ({ item, price: priceOf(item), left: leftOf(item) })), market(), bonuses(), rate, cap);
+      const list = C.itemsOf(D, id), r = fillNote[id] = S.top.fill === "tier" ? { qty: C.tierLoad(list.map(i => ({ key: i.key, tier: i.tier, price: priceOf(i), max: Math.floor(leftOf(i)), stack: i.stack, weight: i.weight })), cap), out: [], unknown: [] } : C.bestFill(D, list.map(item => ({ item, price: priceOf(item), left: leftOf(item) })), market(), bonuses(), rate, cap);
       list.forEach(i => { S.qty[i.key] = r.qty[i.key] || 0; });
     });
     document.querySelectorAll('#goods [data-g="qty"]').forEach(e => { if (e !== document.activeElement) e.value = S.qty[e.dataset.k] || ""; });
@@ -221,7 +234,7 @@
     partner.closest(".card").classList.toggle("off", !partnerOk());
     document.querySelector('[data-k="william"]').disabled = !(partnerOk() && S.load.partner === "william");
     $("speedOut").textContent = "+" + C.speed(D, S.speed) + "%";
-    document.querySelectorAll(".gainName").forEach(e => { e.textContent = rate === null ? "개당 골드 손익" : "개당 이익"; });
+    document.querySelectorAll(".gainName").forEach(e => { e.textContent = rate === null ? "개당 남는 골드" : "개당 이익"; });
 
     items().forEach(i => {
       const c = C.itemCost(D, i, M).cost, p = priceOf(i);
@@ -235,10 +248,10 @@
       put("data-best", i.key, best ? `최고 시세: ${best.t} ${fmt(best.v)}` : "");
     });
 
-    const names = materialNames();
+    const names = materialNames(), M2 = real();
     names.main.concat(names.sub).forEach(n => {
-      const r = C.material(D, n, M);
-      if (D.recipes[n]) put("data-craft", n, r.craft === null ? "미입력" : fmt(r.craft)); else put("data-craft", n, "");
+      const r = C.material(D, n, M), craft = C.material(D, n, M2).craft;
+      put("data-craft", n, !D.recipes[n] ? "" : craft === null ? "미입력" : fmt(craft));
       put("data-pick", n, r.cost === null ? "" : METHOD[r.method] + " " + fmt(r.cost));
     });
     names.main.concat(names.sub).forEach(n => put("data-when", n, S.auto[n] ? "경매장 " + new Date(S.auto[n]).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : ""));
@@ -251,7 +264,7 @@
     const cap = C.capacity(D, S.load), L = lines(), gid = S.bonus.guarantee;
     const gp = guaranteeCost(gid), g = D.guarantees.find(x => x.id === gid);
     $("capText").textContent = `${cap.slots}칸, ${fmt(cap.weight)}`;
-    $("guaranteeText").textContent = gid === "none" ? "" : `+${g.pct}%${gp === null ? "" : ", " + fmt(gp) + "골드"}`;
+    $("guaranteeText").textContent = gid === "none" ? "" : `+${g.pct}%${gp === null ? "" : `, ${gp >= 1e4 ? fmt(gp / 1e4) + "만" : fmt(gp)}골드`}`;
     // 한 번에 교역소 한 곳의 물품만 싣고 가서 팜. 보증서도 한 번에 하나씩 씀
     const loads = chosen().map(id => { const list = L.filter(l => l.item.post === id); return { id, list, sum: C.summary(D, list, M, bonuses(), { rate: S.top.rate, guaranteePrice: gp }) }; });
     loads.forEach(l => { l.over = l.sum.slots > cap.slots || l.sum.weight > cap.weight; });
@@ -269,17 +282,16 @@
     if (over.length) errors.push("적재량을 초과했어요: " + over.join(", ") + ".");
     const many = L.filter(l => l.qty > leftOf(l.item)).map(l => l.item.name);
     if (many.length) errors.push("남은 교환 횟수를 초과했어요: " + names3(many));
-    if (marketText) msgs.push(`<span id="goodsMsg" role="status">${marketText}</span>`);
-    else if (R.noCost.length) msgs.push(`재료 시세가 필요한 교역품 ${R.noCost.length}종 <button type="button" class="text" data-act="market">경매장 시세 적용</button>`);
-    const auto = loads.filter(l => !S.hand[l.id] && fillNote[l.id]), left = auto.flatMap(l => fillNote[l.id].out), dark = auto.filter(l => !fillNote[l.id].tier).flatMap(l => fillNote[l.id].unknown);
+    if (R.noCost.length) msgs.push(`경매장 시세가 없어서 재료비를 모르는 교역품이 있어요: ${names3(R.noCost)}. <button type="button" class="text" data-tab="mats">시세 입력</button>`);
+    const auto = S.top.fill === "tier" ? [] : loads.filter(l => !S.hand[l.id] && fillNote[l.id]), left = auto.flatMap(l => fillNote[l.id].out), dark = auto.filter(l => !fillNote[l.id].tier).flatMap(l => fillNote[l.id].unknown);
     if (auto.length) msgs.push(auto.every(l => fillNote[l.id].tier) ? "재료 시세를 몰라서 상위 티어부터 채웠어요." : `1두카트를 ${fmt(S.top.rate === null ? D.assumedRate : S.top.rate)}골드로 보고 최대 이익으로 채웠어요.${left.length ? ` 재료비가 더 커서 뺀 교역품: ${names3(left)}.` : ""}${dark.length ? ` 시세를 몰라서 뺀 교역품: ${names3(dark)}.` : ""}`);
     if (L.some(l => l.qty > 0 && typed(l.item) === null && !sharedAt(destOf(l.item.post), l.item))) msgs.push(`판매 시세의 흐린 숫자는 참고값이에요. <button type="button" class="text" data-tosell="">마을별 시세 넣기</button>`);
     if (R.noPrice.length) msgs.push(`판매 시세를 입력하면 예상 두카트와 골드가 표시돼요. 게임의 마을별 시세 창에서 확인할 수 있어요.`);
     if (R.guaranteeGold === null) msgs.push("보증서 가격을 입력하면 차익이 계산돼요.");
     if (R.count && gid === "imp3") msgs.push("특별한 보증서의 즉시 획득 두카트는 포함하지 않았어요.");
     if (R.guaranteeGain !== null && !R.noPrice.length) {
-      const B = C.bonus(D, bonuses()), more = R.ducats - R.base * B.withoutGuarantee, sum = `${fmt(Math.abs(R.guaranteeGain))}골드 ${R.guaranteeGain >= 0 ? "이득" : "손해"}`;
-      msgs.push(S.top.rate === null ? `이 보증서를 쓰면 ${fmt(more)}두카트를 더 받고, 골드만 보면 ${sum}예요.` : `이 보증서를 쓰면 두카트까지 합쳐 ${sum}예요.`);
+      const B = C.bonus(D, bonuses()), times = 1 - B.withoutGuarantee / B.multiplier; // 받는 양에서 보증서 몫
+      msgs.push(`보증서${full.length > 1 ? ` ${full.length}장` : ""} 값 ${fmt(R.guaranteeGold)}골드로 ${fmt(R.ducats - R.base * B.withoutGuarantee)}두카트와 ${fmt(R.gold * times)}골드를 더 받아요.`);
     }
 
     const unpriced = R.noPrice.length && R.noPrice.length === L.filter(l => l.qty > 0).length;
@@ -291,21 +303,18 @@
     const what = showProfit ? "예상 차익" : "예상 시즌 두카트";
 
     const span = f => `<span class="${f[0]}">${f[1]}</span>`;
-    const fit = [
-      ...(trips > 1 ? [["", `${trips}회 운송`]] : []),
-      [over.length ? "bad" : "", `${fmt(R.slots)} / ${fmt(cap.slots * trips)}칸`],
-      [over.length ? "bad" : "", `무게 ${fmt(R.weight)} / ${fmt(cap.weight * trips)}`]
-    ];
-    $("money").innerHTML = `${unpriced && !showProfit ? "교환 재료 준비" : `${[...new Set(chosen().map(destOf))].length === 1 ? destOf(chosen()[0]) + " " : ""}${what}`}<b>${what === "예상 시즌 두카트" ? amount.replace("두카트", "") : amount}</b><p>${fit.map(span).join("")}</p>`;
-    // 운송 횟수와 무게는 첫 화면에 있어서 뺌. 스크롤 위치와 상관없이 늘 같은 내용을 보여 줘서 줄이 흔들리지 않게 함
-    const facts = [["", unpriced && !showProfit ? "교환 재료 " + amount : amount], ...fit.slice(-2, -1).map(f => ["fit " + f[0], f[1]])];
+    // 짐은 교역소마다 따로 나르므로 칸과 무게를 더하지 않고 한 번에 싣는 양만 보여 줌
+    const fit = loads.map(l => [l.over ? "bad" : "", `${loads.length > 1 ? D.posts.find(p => p.id === l.id).name + " " : ""}${fmt(l.sum.slots)} / ${fmt(cap.slots)}칸${loads.length > 1 ? "" : `, 무게 ${fmt(l.sum.weight)} / ${fmt(cap.weight)}`}`]);
+    const where = loads.length > 1 ? `${loads.length}곳을 한 번씩 다녀오면 ` : loads.length ? `${D.posts.find(p => p.id === loads[0].id).name}에서 ${destOf(loads[0].id)}까지 ` : "";
+    $("money").innerHTML = `${unpriced && !showProfit ? "교환 재료 준비" : where + what}<b>${what === "예상 시즌 두카트" ? amount.replace("두카트", "") : amount}</b><p>${fit.map(span).join("")}</p>`;
+    // 받는 골드 - 재료비 - 보증서 = 남는 골드. 스크롤 위치와 상관없이 늘 같은 내용을 보여 줘서 줄이 흔들리지 않게 함
+    const facts = [["", unpriced && !showProfit ? "교환 재료 " + amount : amount]], how = { own: "직접 준비", mix: "싼 쪽으로", buy: "모두 구매" }[S.top.supply];
     if (R.count && showProfit) facts.push(["", `판매 ${fmt(R.ducats)}두카트`]);
+    if (R.count && !unpriced) facts.push(["", `받는 골드 ${fmt(R.gold)}`]);
     // 시세를 모르는 재료가 있으면 공짜로 보이지 않게 알려 줌
-    if (R.count) facts.push(["", !R.noCost.length ? `재료비 ${fmt(R.cost)}골드` : R.cost ? `재료비 ${fmt(R.cost)}골드 (일부 미입력)` : "재료 시세 미입력"]);
-    if (R.count && gid !== "none") facts.push(["", R.guaranteeGold === null ? "보증서 가격 미입력" : `보증서${trips > 1 ? ` ${trips}장` : ""} ${fmt(R.guaranteeGold)}골드`]);
-    if (R.count && !unpriced) facts.push(["", `획득 골드 ${fmt(R.gold)}`]);
-    if (R.count && !showProfit && R.profit !== null) facts.push([R.profit < 0 ? "bad" : "", `골드 손익 ${fmt(R.profit)}`]);
-    if (R.count && !unpriced) facts.push(["", `교환 재료 ${readyText}`]);
+    if (R.count) facts.push(["", `재료비 ${!R.noCost.length || R.cost ? fmt(R.cost) : "모름"} <small>(${how}${R.noCost.length ? ", 일부 시세 없음" : ""})</small>`]);
+    if (R.count && gid !== "none") facts.push(["", R.guaranteeGold === null ? "보증서 가격 미입력" : `보증서${full.length > 1 ? ` ${full.length}장` : ""} ${fmt(R.guaranteeGold)}`]);
+    if (R.count && !showProfit && R.profit !== null) facts.push([R.profit < 0 ? "bad" : "", `남는 골드 ${fmt(R.profit)}`]);
     if (perHour) facts.push(["", "시간당 " + (showProfit ? fmt(R.profit * perHour) + "골드" : fmt(R.ducats * perHour) + "두카트")]);
     $("numbers").innerHTML = facts.map(span).join("");
     $("errors").textContent = errors.join(" ");
@@ -315,12 +324,12 @@
     $("loadSummary").textContent = `${D.transports.find(t => t.id === S.load.transport).name}, ${cap.slots}칸, 무게 ${fmt(cap.weight)}, 판매 보너스 +${C.bonus(D, bonuses()).pct}%${S.bonus.double ? ", 2배 이벤트" : ""}`;
 
     // 수레 위 상자: 풍경에 나오는 교역소의 짐을 높은 티어부터 한 칸에 하나씩
-    const boxes = [], here = S.posts[S.posts.length - 1] || "pera";
+    const boxes = [], here = view === "all" ? chosen()[0] || "pera" : view;
     L.filter(l => l.qty > 0 && l.item.post === here).sort((a, b) => b.item.tier - a.item.tier).forEach(l => {
       for (let n = l.qty; n > 0 && boxes.length < 60; n -= l.item.stack) boxes.push({ tier: l.item.tier, count: Math.min(n, l.item.stack) });
     });
     SCENE.cargo(boxes, cap.slots);
-    // 풍경은 마지막에 고른 교역소. 하나도 안 골랐으면 페라
+    // 풍경은 보고 있는 교역소. 전체를 볼 때는 첫 교역소
     SCENE.place(here);
 
     drawPrep(M);
@@ -330,15 +339,15 @@
   // ---------- 재료 준비 ----------
   // 구매가와 제작비를 견줘 더 나은 쪽을 알려 줌
   function advice(r, M) {
-    const c = C.material(D, r.name, M), link = n => `<button type="button" class="text" data-toprice="${n}">시세 입력</button>`;
+    const c = C.material(D, r.name, real()), link = n => `<button type="button" class="text" data-toprice="${n}">시세 입력</button>`;
     if (!D.recipes[r.name]) return c.buy === null ? `구매가 미입력 ${link(r.name)}` : `구매가 ${fmt(c.buy)}`;
     if (c.craft === null) {
       const why = c.missing.length ? c.missing : [r.name];
       return `${c.buy === null ? "" : `구매가 ${fmt(c.buy)}, `}제작비 계산에 ${names3(why)} 시세 필요 ${link(why[0])}`;
     }
     if (c.buy === null) return `제작비 ${fmt(c.craft)}, 구매가 미입력 ${link(r.name)}`;
-    const best = c.craft < c.buy ? "craft" : "buy", gap = Math.abs(c.buy - c.craft), other = r.method !== best && r.method !== "own";
-    return `${gap ? `<b class="${other ? "loss" : ""}">${METHOD[best]} 추천</b>, 개당 ${fmt(gap)}골드 저렴` : "구매가와 제작비가 같음"}<br>구매 ${fmt(c.buy)}, 제작 ${fmt(c.craft)}`;
+    const best = c.craft < c.buy ? "craft" : "buy", gap = Math.abs(c.buy - c.craft), other = S.top.supply !== "own" && r.method !== best && r.method !== "own";
+    return `${gap ? `<b class="${other ? "loss" : ""}">${best === "craft" ? "만드는" : "사는"} 쪽이 ${fmt(gap)}골드 저렴</b>` : "구매가와 제작비가 같음"}<br>완제품 ${fmt(c.buy)}, 재료값 ${fmt(c.craft)}`;
   }
 
   const VIEWS = [["skill", "생산 스킬별"], ["post", "교역소별"], ["method", "조달 방법별"]];
@@ -373,18 +382,18 @@
     const at = el && el.closest("#prep") && el.dataset.k ? { g: el.dataset.g, k: el.dataset.k, v: el.value, pos: el.selectionStart, n: twins(el.dataset.g, el.dataset.k).indexOf(el) } : null;
     const again = el && el.closest("#prep") && ["scope", "view", "pick", "ready"].find(a => a in el.dataset), value = again && el.dataset[again];
     const seg = (attr, list, now) => list.map(([id, t]) => `<button type="button" class="seg" data-${attr}="${id}" aria-pressed="${now === id}">${t}</button>`).join("");
-    const row = r => { const c = D.recipes[r.name], mode = S.modes[r.name] || C.defaultMode(D, r.name), v = C.material(D, r.name, M), both = v.buy !== null && v.craft !== null; // 둘 다 알아야 추천
+    const row = r => { const c = D.recipes[r.name], mode = S.modes[r.name] || "", farm = r.name.startsWith("탈틴 농장");
       return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><i class="pic">${ICONS.of(r.name)}</i><span>${r.name}</span></label>${c ? `<small>${S.prep.view === "skill" ? "" : c.skill + ": "}${recipeText(c)}</small>` : ""}${shopText(r.name)}<small>사용처: ${names3(r.uses)}</small></td>
         <td class="num" data-l="필요"><span>${fmt(r.need)}</span></td>
         <td class="num" data-l="보유"><input inputmode="numeric" autocomplete="off" data-g="have" data-k="${r.name}" data-t="num" data-int="1" aria-label="${r.name} 보유 수량" value="${S.have[r.name] === undefined ? "" : fmt(S.have[r.name])}"></td>
         <td class="num" data-l="부족"><b>${r.short > 0 ? fmt(r.short) : "완료"}</b></td>
-        <td class="wide" data-l="조달"><select data-g="modes" data-k="${r.name}" aria-label="${r.name} 조달 방법">${[["auto", mode === "auto" ? `${both ? "추천" : "자동"} (${METHOD[r.method]})` : both ? "추천" : "자동"], ["buy", "구매"], ...(c ? [["craft", "제작"]] : []), ["own", r.name.startsWith("탈틴 농장") ? "직접 제작" : METHOD.own]].map(o => `<option value="${o[0]}"${mode === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select><small>${advice(r, M)}</small></td></tr>`; };
+        <td class="wide" data-l="조달"><select data-g="modes" data-k="${r.name}" aria-label="${r.name} 조달 방법">${[["", mode ? "기본 방식" : `기본 (${farm && r.method === "own" ? "직접 제작" : METHOD[r.method]})`], ["auto", "싼 쪽으로"], ["buy", "구매"], ...(c ? [["craft", "제작"]] : []), ["own", farm ? "직접 제작" : METHOD.own]].map(o => `<option value="${o[0]}"${mode === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select><small>${advice(r, M)}</small></td></tr>`; };
     $("prep").innerHTML = `<div class="head"><h2>재료 준비</h2><div class="buttons" role="group" aria-label="준비 목록 기준">${seg("scope", [["load", "이번 적재"], ["week", "주간 전체"]], S.prep.scope)}</div></div>
       ${rows.length ? `<div class="buttons" role="group" aria-label="묶는 기준">${seg("view", VIEWS, S.prep.view)}</div>
       <div class="picks" role="group" aria-label="골라 보기">${[{ id: "", title: "전체", rows: sets.flatMap(g => g.rows) }, ...sets].map(g => `<button type="button" data-pick="${g.id}" aria-pressed="${(shown === sets ? "" : S.prep.pick) === g.id}">${g.title} <span>${done(g.rows)}/${g.rows.length}</span></button>`).join("")}</div>
-      <p>${all.length}종 중 <b>${done(all)}종</b> 준비 완료${shown === sets && saved >= 1 ? `. 이대로 조달하면 교환 재료를 모두 구매할 때보다 <b>${fmt(saved)}골드</b> 절약` : ""}</p>
+      <p>${all.length}종 중 <b>${done(all)}종</b> 준비 완료${shown === sets && saved >= 1 ? `. 이대로 준비하면 교환 재료를 모두 구매할 때보다 <b>${fmt(saved)}골드</b> 절약` : ""}</p>
       <table class="prep"><thead><tr><th>재료</th><th class="num">필요</th><th class="num">보유</th><th class="num">부족</th><th class="wide">조달</th></tr></thead>
-      ${shown.map(g => `<tbody><tr class="group"><th colspan="5"><div><b>${g.title}</b><span>${done(g.rows)} / ${g.rows.length}종 완료</span></div></th></tr>${g.rows.map(row).join("")}</tbody>`).join("")}</table>` : `<p>${!items().length ? "교역소를 선택해 주세요." : week ? "이번 주 교환을 모두 마쳤어요." : "교역품을 적재하면 필요한 재료가 표시돼요."}</p>`}`;
+      ${shown.map(g => `<tbody><tr class="group"><th colspan="5"><div><b>${g.title}</b><span>${done(g.rows)} / ${g.rows.length}종 완료</span></div></th></tr>${g.rows.map(row).join("")}</tbody>`).join("")}</table>` : `<p>${!items().length ? "이번 주에 갈 교역소를 세부 설정에서 골라 주세요." : week ? "이번 주 교환을 모두 마쳤어요." : "교역품을 적재하면 필요한 재료가 표시돼요."}</p>`}`;
     if (at) {
       const back = twins(at.g, at.k)[at.n];
       if (back) { back.focus({ preventScroll: true }); if (back.tagName === "INPUT") { back.value = at.v; back.setSelectionRange(at.pos, at.pos); } }
@@ -401,7 +410,7 @@
   // 게임의 마을별 시세 창과 같은 순서. 교역품 하나를 고르고 열두 마을을 이어서 넣음
   function buildSell() {
     const item = nowItem();
-    if (!item) { $("sell").innerHTML = `<div class="head"><h2>판매처 비교</h2></div><p>교역소를 선택해 주세요.</p>`; return; }
+    if (!item) { $("sell").innerHTML = `<div class="head"><h2>판매처 비교</h2></div><p>이번 주에 갈 교역소를 세부 설정에서 골라 주세요.</p>`; return; }
     S.prep.sell = item.key;
     $("sell").innerHTML = `<div class="head"><h2>판매처 비교</h2><button type="button" data-act="copy">입력한 시세 복사</button></div>
       <div id="rank"></div>
@@ -437,10 +446,32 @@
   function showTab(move) {
     $("tabs").innerHTML = TABS.map(([id, t]) => `<button type="button" data-tab="${id}" aria-pressed="${S.prep.tab === id}">${t}</button>`).join("");
     document.querySelectorAll("[data-page]").forEach(e => { e.hidden = e.dataset.page !== S.prep.tab; });
+    const on = $("tabs").querySelector("[aria-pressed=true]"); $("tabs").scrollLeft = on.offsetLeft - 60;
     if (move) toTop();
+    visit();
   }
+  // 화면이나 교역소를 바꿀 때마다 방문 기록을 남겨서, 뒤로 가기를 누르면 바로 전에 보던 화면으로 돌아감
+  let moving = false;
+  history.scrollRestoration = "manual"; // 스크롤 위치는 아래에서 직접 되돌림
+  function visit() {
+    const now = history.state, s = { tab: S.prep.tab, view };
+    if (moving) return;
+    if (!now || !now.tab) return history.replaceState(s, "", "#/" + s.tab);
+    if (now.tab === s.tab && now.view === s.view) return;
+    history.replaceState({ ...now, y: lastY }, ""); history.pushState(s, "", "#/" + s.tab);
+  }
+  let lastY = 0; // 버튼을 누르기 바로 전의 스크롤 위치
+  document.addEventListener("pointerdown", () => { lastY = scrollY; }, true);
+  window.addEventListener("popstate", e => {
+    const s = e.state || { tab: inUrl(), view };
+    if (!okTab(s.tab)) return;
+    moving = true;
+    S.prep.tab = s.tab; look(okView(s.view) ? s.view : "all"); showTab();
+    moving = false;
+    if (s.y !== undefined) scrollTo(0, s.y); else toTop();
+  });
   // 위에 붙은 줄 바로 아래에서 목록이 시작되게 함
-  const toTop = () => scrollTo(0, $("hero").offsetHeight);
+  const toTop = () => scrollTo(0, $("hero").offsetHeight + 1);
 
   function notice() {
     const msgs = [];
@@ -463,46 +494,19 @@
     setTimeout(() => { if (b.isConnected) b.textContent = "입력한 시세 복사"; }, 2500);
   }
 
-  function pick(ids) {
-    S.posts = ids; marketText = "";
-    document.querySelectorAll("[data-post]").forEach(b => b.setAttribute("aria-pressed", ids.includes(b.dataset.post)));
-    buildGoods(); buildSell(); buildMats(); refresh();
+  function look(id) {
+    view = id; marketText = "";
+    drawPosts(); buildGoods(); buildSell(); buildMats(); refresh();
   }
 
-  // 높은 티어부터: 시세가 없어도 채움
-  function fillTier() {
-    const cap = C.capacity(D, S.load);
-    chosen().forEach(id => {
-      const list = items().filter(i => i.post === id);
-      const best = C.tierLoad(list.map(i => ({ key: i.key, tier: i.tier, price: priceOf(i), max: Math.floor(leftOf(i)), stack: i.stack, weight: i.weight })), cap);
-      list.forEach(i => { S.qty[i.key] = best[i.key] || 0; });
-      S.hand[id] = true;
-    });
-    buildGoods(); refresh();
-    if (!items().length) $("errors").textContent = "교역소를 먼저 선택해 주세요.";
-    else if (AUCTION.hasKey()) loadPrices(true);
-  }
-
-  // 최대 이익으로: 직접 정한 것을 지우면 refresh 가 저절로 채움
+  // 직접 정한 것을 지우면 refresh 가 저절로 채움
   function fill() {
     chosen().forEach(id => { delete S.hand[id]; });
     filled = "";
     buildGoods(); refresh();
-    if (!items().length) $("errors").textContent = "교역소를 먼저 선택해 주세요.";
-    else if (AUCTION.hasKey()) loadPrices(true);
   }
 
-  /*
-    재료 시세를 경매장에서 받아 옴. 직접 넣은 시세는 바꾸지 않음
-    auto: 짐을 채웠을 때 저절로 부름. 하루 조회 한도를 아끼려고 6시간 안에 받은 것은 다시 받지 않음
-  */
-  let loading = false, again = false;
-  const empty = {}; // 매물이 없던 재료와 확인한 시각
-  function say(t) {
-    marketText = t;
-    if ($("marketMsg")) $("marketMsg").textContent = t;
-    if ($("goodsMsg")) $("goodsMsg").textContent = t;
-  }
+  function say(t) { marketText = t; if ($("marketMsg")) $("marketMsg").textContent = t; }
   // 모아 둔 시세 넣기. 직접 넣은 시세와 더 최근에 받은 시세는 그대로 둠. 넣은 재료 수를 돌려줌
   async function applyShared() {
     const items = await AUCTION.shared();
@@ -519,42 +523,9 @@
     document.querySelectorAll('#mats [data-g="prices"]').forEach(e => { const v = S.prices[e.dataset.k]; if (e !== document.activeElement) e.value = v === undefined ? "" : v.toLocaleString("ko-KR"); });
   }
 
-  async function loadPrices(auto) {
-    if (loading) { again = true; return; }
-    if (!AUCTION.hasKey()) {
-      const r = await applyShared();
-      say(r.n ? "재료 시세를 새로 적용했어요." : r.any ? "이미 최신 시세예요. 재료 시세는 오후 2시부터 새벽 1시 사이에 하루 네 번 바뀌어요." : "모아 둔 시세가 아직 없어요. 경매장 페이지에서 API 키를 저장하면 바로 조회할 수 있어요.");
-      return refresh();
-    }
-    const { main, sub } = materialNames(), all = main.concat(sub), none = [], few = [], keep = auto ? 6 * 36e5 : 6e5;
-    const mine = all.filter(n => S.prices[n] !== undefined && !S.auto[n]);
-    const todo = all.filter(n => !mine.includes(n) && !(Date.now() - S.auto[n] < keep) && !(auto && Date.now() - empty[n] < keep));
-    if (auto && !todo.length) return;
-    loading = true;
-    say("경매장 시세 조회 중"); refresh();
-    const need = C.needs(D, items().map(i => ({ item: i, qty: leftOf(i) || i.limit })));
-    let done = 0, stop = "";
-    for (const n of todo) {
-      say(`경매장 시세 조회 중 ${done + none.length + 1} / ${todo.length}`);
-      try {
-        const r = C.buyPrice((await AUCTION.exact(n)).map(i => ({ price: i.auction_price_per_unit, count: i.item_count })), need[n]);
-        // 받는 동안 직접 넣었다면 그 값을 지킴
-        if (S.prices[n] !== undefined && !S.auto[n]) continue;
-        if (!r) { none.push(n); empty[n] = Date.now(); continue; }
-        S.prices[n] = r.price; S.auto[n] = Date.now(); done++;
-        if (!r.enough) few.push(n);
-      } catch (e) {
-        if (e.code === "OPENAPI00003" || e.code === "OPENAPI00004") { none.push(n); empty[n] = Date.now(); continue; }
-        stop = e.message; break;
-      }
-    }
-    loading = false;
-    showPrices();
-    say([stop, done ? `재료 시세 ${done}종 적용 완료.` : !todo.length ? "이미 최신 시세예요." : "",
-      mine.length && todo.length ? `직접 입력한 ${mine.length}종은 유지했어요.` : "",
-      few.length ? "매물 부족: " + few.join(", ") + "." : "", none.length ? "매물 없음: " + none.join(", ") + "." : ""].filter(Boolean).join(" "));
-    refresh();
-    if (again) { again = false; if (!stop) loadPrices(true); }
+  async function loadPrices() {
+    const r = await applyShared();
+    say(r.n ? `재료 시세 ${r.n}종을 새로 적용했어요. 직접 입력한 시세는 그대로 두었어요.` : r.any ? "이미 최신 시세예요. 재료 시세는 오후 2시부터 새벽 1시 사이에 하루 네 번 새로 모아요." : "시세를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
   }
 
   // 키보드로 옮겨 다닐 때만 선택 테두리를 보여 줌
@@ -564,17 +535,11 @@
   document.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.post) {
-      const id = b.dataset.post;
-      S.posts = S.posts.includes(id) ? S.posts.filter(p => p !== id) : S.posts.concat(id);
-      pick(S.posts);
-    }
     const d = b.dataset;
-    if (d.act === "circuit") { pick(["karu", "oasis", "calida", "pera"]); }
-    if (d.act === "none") pick([]);
+    if (d.post) { look(d.post); visit(); if (scrollY > $("hero").offsetHeight) toTop(); }
     if ("tosell" in d) { S.prep.sell = (sellItems().find(i => i.post === d.tosell) || nowItem() || {}).key || ""; S.prep.tab = "sell"; buildSell(); showTab(true); save(); }
     if (d.sellitem) { S.prep.sell = d.sellitem; buildSell(); save(); const f = document.querySelector("[data-sellat]"); if (f && matchMedia("(min-width: 701px)").matches) f.focus({ preventScroll: true }); }
-    if (d.settown) { const [post, town] = d.settown.split("|"); S.towns[post] = town; if (chosen().length === 1) { S.top.dest = town; S.towns = {}; buildSettings(); } buildGoods(); refresh(); }
+    if (d.settown) { const [post, town] = d.settown.split("|"); S.towns[post] = town; buildGoods(); refresh(); }
     if (d.act === "emptysell") { const i = nowItem(); D.towns.forEach(t => { delete S.sell[t + "|" + i.key]; }); buildSell(); refresh(); }
     if (d.tab === "goods") buildGoods();
     if (d.tab === "sell") buildSell();
@@ -582,14 +547,13 @@
     if (d.tab) { S.prep.tab = d.tab; showTab(true); save(); document.querySelector(`[data-tab="${d.tab}"]`).focus({ preventScroll: true }); }
     if (d.view) { S.prep.view = d.view; S.prep.pick = ""; refresh(); }
     if ("pick" in d) { S.prep.pick = d.pick; refresh(); if (scrollY > $("hero").offsetHeight) toTop(); }
-    if (d.topost) { Object.assign(S.prep, { tab: "prep", view: "post", pick: d.topost, scope: items().some(i => i.post === d.topost && qtyOf(i)) ? "load" : "week" }); refresh(); showTab(true); }
+    if (d.topost) { Object.assign(S.prep, { tab: "prep", view: "post", pick: view === "all" ? d.topost : "", scope: items().some(i => i.post === d.topost && qtyOf(i)) ? "load" : "week" }); refresh(); showTab(true); }
     if (d.toprice) {
       S.prep.tab = "mats"; showTab(); save();
       const to = [...document.querySelectorAll('#mats [data-g="prices"]')].find(e => e.dataset.k === d.toprice);
       if (to) { to.focus({ preventScroll: true }); to.scrollIntoView({ block: "center" }); }
     }
     if (d.act === "copy") copySell(b);
-    if (b.dataset.act === "tier") fillTier();
     if (b.dataset.act === "fill") fill();
     if (b.dataset.scope) { S.prep.scope = b.dataset.scope; refresh(); }
     if (b.dataset.act === "market") loadPrices();
@@ -640,8 +604,11 @@
         // 이름으로 저장하는 목록은 빈칸이면 지우고, 고정 설정은 null 로 둠
         if (v === null && !(k in defaults()[g])) delete S[g][k]; else S[g][k] = v;
       } else S[g][k] = NUMBER_SELECTS.includes(k) ? Number(el.value) : el.value;
+      if (g === "modes" && !el.value) delete S.modes[k];
+      if (g === "go") { if (view === "all") look("all"); return save(); }
+      if (g === "top" && (k === "fill" || k === "supply")) { S.hand = {}; buildGoods(); } // 방식을 바꾸면 모든 교역소를 새로 채움
       if (g === "qty") S.hand[k.split(":")[0]] = true;
-      if (g === "prices") delete S.auto[k]; // 직접 고친 시세
+      if (g === "prices") { delete S.auto[k]; if (S.prices[k] === undefined) applyShared(); } // 직접 고친 시세. 지우면 모아 둔 시세로
       if (k === "weather") weather();
       if (k === "guarantee") buildGuarantee();
       if (k === "dest") { S.towns = {}; buildGoods(); } // 첫 화면에서 목적지를 바꾸면 모든 교역소에 적용
@@ -692,8 +659,8 @@
   window.addEventListener("storage", e => {
     if (e.key !== KEY || !e.newValue) return;
     try {
-      const other = JSON.parse(e.newValue), mine = { posts: S.posts, prep: S.prep };
-      S = Object.assign(defaults(), other, { posts: mine.posts, prep: { ...mine.prep, week: other.prep.week } });
+      const other = JSON.parse(e.newValue), mine = { prep: S.prep };
+      S = Object.assign(defaults(), other, { prep: { ...mine.prep, week: other.prep.week } });
     } catch (x) { return; }
     buildSettings(); buildGoods(); buildSell(); buildMats(); quiet = true; filled = ""; refresh(); quiet = false; weather();
   });

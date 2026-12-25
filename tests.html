@@ -82,8 +82,6 @@ check("두 번 운송하면 보증서도 두 장", [C.total([trip(6), trip(5)]).
 check("하나라도 모르면 합계도 모름", C.total([trip(1), { ...trip(1), profit: null }]).profit, null);
 check("목요일 오전 7시에 새 주", ["2026-12-31T06:59:00+09:00", "2026-12-31T07:00:00+09:00"].map(t => C.week(Date.parse(t))), [0, 1]);
 const A = AUCTION;
-check("롱소드는 띄어 쓴 이름도 검색", A.spellings("롱소드").keywords, ["롱소드", "롱,소드", "롱소,드"]);
-check("롱 소드는 붙여 쓴 이름도 검색", A.spellings("롱 소드").keywords, ["롱,소드", "롱소드"]);
 check("색상 네 가지 형식", ["255,120,30", "R:255 G:120 B:30", "#FF781E", "0xFFFF781E"].map(v => A.colorOf({ option_type: "아이템 색상", option_sub_type: "파트 A", option_value: v })), ["rgb(255,120,30)", "rgb(255,120,30)", "#ff781e", "#ff781e"]);
 check("높은 티어부터: 6티어 2개, 남은 칸에 5티어", C.tierLoad([{ key: "a", tier: 5, max: 9, stack: 5, weight: 30 }, { key: "b", tier: 6, max: 2, stack: 2, weight: 35 }], { slots: 2, weight: 200 }), { b: 2, a: 4 });
 
@@ -96,7 +94,13 @@ check("모든 재료에 그림이 있음", Object.keys(COLLECT.names(D, C).need)
 check("모든 교역품에 그림이 있음", D.posts.flatMap(x => C.itemsOf(D, x.id)).filter(i => !ICONS.of(i.name)).map(i => i.name), []);
 check("색상 코드 읽기", ["#FF781E", "ff781e", "0xFFFF781E", "255, 120, 30", "빨강"].map(A.readColor), [[255, 120, 30], [255, 120, 30], [255, 120, 30], [255, 120, 30], null]);
 check("비슷한 색이 더 가까움", A.colorGap([255, 120, 30], [250, 125, 35]) < 40 && A.colorGap([255, 120, 30], [30, 120, 255]) > 300, true);
-check("색상 코드로 매물 거르기", A.filter([["255,120,30", 3], ["10,20,30", 1]].map(([v, p]) => ({ auction_price_per_unit: p, item_count: 1, item_option: [{ option_type: "아이템 색상", option_sub_type: "파트 A", option_value: v }] })), { sort: "price", option: "#FF781E", max: null }).map(i => i.auction_price_per_unit), [3]);
+const gd = A.readGear({ cats: [{ name: "검", t: 5 }], names: ["롱 소드"], opts: ["세공 옵션|1|최대 공격력(15레벨:30 증가)|", "세공 옵션|2|크리티컬 대미지(3레벨:9 증가)|", "인챈트|접미|크로코다일 (랭크 7)|수리비 50% 증가,최대생명력 40 감소", "에르그|S|50 ~ 50|", "특별 개조|R|7|"], rows: [[0, 0, 700, 1, [0, 1, 2, 3, 4], "ff781e102030"]] }).rows[0];
+check("장비 매물 읽기: 인챈트, 세공, 에르그, 색상", [gd.pre, gd.suf, gd.reforge.map(r => r.name + r.level), gd.extra, gd.tints], ["", "크로코다일", ["최대 공격력15", "크리티컬 대미지3"], ["에르그 S 50", "특별 개조 R7"], ["#ff781e", "#102030"]]);
+check("세공 여러 개 함께 찾기: 서로 다른 줄이어야 함", [[["최대", 10], ["크리", 3]], [["크리", 1], ["크리", 1]], [["최대", 16]]].map(w => A.reforged(gd.reforge, w.map(([name, level]) => ({ name, level })))), [true, false, false]);
+const mut = (supply, modes) => C.material(D, "뮤턴트", mk({ supply, modes: modes || {}, prices: { "뮤턴트": 100000, "돌연변이 토끼의 발": 1000, "돌연변이 식물의 점액질": 2000, "사스콰치의 심장": 3000 } })).cost;
+check("뮤턴트 재료비: 직접 준비 0, 싼 쪽 10×1000 + 5×2000 + 3×3000, 모두 구매는 완제품 값", [mut("own"), mut("mix"), mut("buy")], [0, 29000, 100000]);
+check("직접 준비에서도 구매로 고른 재료는 돈이 듦", mut("own", { "사스콰치의 심장": "buy" }), 9000);
+check("직접 준비: 준비 목록은 하위 재료까지 풀기", C.prep(D, [{ item: { name: "가", mats: { "뮤턴트": 1 } }, qty: 2 }], mk({ supply: "own" }), {}).map(r => r.need), [2, 20, 10, 6]);
 const load2 = [{ item: { key: "a", name: "가", stack: 5, weight: 1, mats: {} }, qty: 2 }, { item: { key: "b", name: "나", stack: 5, weight: 1, mats: {} }, qty: 1 }, { item: { key: "c", name: "안 실음", stack: 5, weight: 1, mats: {} }, qty: 0 }];
 const tp = { "코르": { a: 100, b: 50 }, "타라": { a: 90, b: 100 }, "발레스": { a: 9999 } }, cmp = C.compare(D, load2, (t, i) => (tp[t] || {})[i.key] || null, { ...noBonus, mastery: 10 });
 check("판매처 비교: 많이 받는 순서, 시세가 모자란 마을은 뒤로", cmp.slice(0, 3).map(r => [r.town, Math.round(r.ducats), r.full, r.have]), [["타라", 308, true, 2], ["코르", 275, true, 2], ["발레스", 21998, false, 1]]);

@@ -1,69 +1,11 @@
 /*
-  [경매장 연결] 넥슨 Open API 에서 매물을 받아 옵니다. 화면은 auction-page.js 에 있습니다.
-  - API 키는 이 브라우저에만 저장합니다. 키를 코드에 적으면 안 됩니다.
-  - 문서: https://openapi.nexon.com/ko/game/mabinogi/?id=33
-  - 개발 단계 키는 1초에 5번, 하루 1,000번까지 부를 수 있음
+  [경매장 자료] 깃허브가 하루 네 번 모아 둔 경매장 시세를 읽습니다 (tools/collect.mjs). 화면은 auction-page.js 에 있습니다.
+  넥슨 API 키는 깃허브 Secrets 에만 있고, 이 페이지에서는 키를 쓰거나 묻지 않습니다. 키를 코드에 적으면 안 됩니다.
 */
 window.AUCTION = (function () {
-  const API = "https://open.api.nexon.com/mabinogi/v1/auction/", KEY = "mabi-nexon-key";
-  const wait = ms => new Promise(r => setTimeout(r, ms));
   const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } };
 
-  // ---------- API ----------
-  const ERRORS = {
-    KEY: "경매장 페이지에서 넥슨 API 키를 먼저 저장해 주세요.",
-    NET: "넥슨에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.",
-    OPENAPI00002: "이 키에는 경매장 조회 권한이 없어요. 마비노기용 키인지 확인해 주세요.",
-    OPENAPI00005: "API 키가 올바르지 않아요. 다시 저장해 주세요.",
-    OPENAPI00007: "조회 한도를 넘었어요. 하루 한도(1,000회)를 다 썼다면 내일 다시 조회할 수 있어요.",
-    OPENAPI00009: "넥슨에서 데이터를 준비 중이에요. 잠시 후 다시 시도해 주세요.",
-    OPENAPI00010: "게임 점검 중이에요.",
-    OPENAPI00011: "넥슨 API 점검 중이에요."
-  };
-  const fail = code => Object.assign(new Error(ERRORS[code] || `조회하지 못했어요 (${code}). 잠시 후 다시 시도해 주세요.`), { code });
-
-  // 이 기기에서 오늘 몇 번 조회했는지
-  const COUNT = "mabi-auction-count", today = () => new Date().toLocaleDateString("sv-SE");
-  function used(add) {
-    let c = null;
-    try { c = JSON.parse(load(COUNT)); } catch (e) { c = null; }
-    if (!c || c.day !== today()) c = { day: today(), n: 0 };
-    if (add) { c.n++; store(COUNT, JSON.stringify(c)); }
-    return c.n;
-  }
-
-  let last = 0;
-  async function call(path, params) {
-    const key = load(KEY);
-    if (!key) throw fail("KEY");
-    used(true);
-    // 1초에 5번을 넘지 않게 간격을 둠
-    const gap = last + 260 - Date.now();
-    last = Math.max(Date.now(), last + 260);
-    if (gap > 0) await wait(gap);
-    let res, body;
-    try {
-      res = await fetch(API + path + "?" + new URLSearchParams(params), { headers: { "x-nxopen-api-key": key } });
-      body = await res.json();
-    } catch (e) { throw fail("NET"); }
-    if (!res.ok) throw fail(body.error && body.error.name || res.status);
-    return { items: body.auction_item || [], next: body.next_cursor || null };
-  }
-
-  // 이름이 정확히 같은 매물을 모두 받음 (많으면 2,000개까지)
-  async function exact(name) {
-    let all = [], cursor = null;
-    for (let page = 0; page < 4; page++) {
-      const r = await call("list", cursor ? { item_name: name, cursor } : { item_name: name });
-      all = all.concat(r.items.filter(i => i.item_name === name));
-      cursor = r.next;
-      if (!cursor) break;
-    }
-    return all;
-  }
-
-  // 깃허브가 하루 네 번 모아 둔 시세. 키가 없어도 받을 수 있음 (tools/collect.mjs)
   // early: 이 브라우저에 남아 있는 지난 파일을 먼저 돌려받음. 새 파일을 기다리는 동안 화면을 채움
   async function saved(file, early) {
     const url = "https://raw.githubusercontent.com/jelly-happy-lab/mabinogi-trade/prices/" + file;
@@ -71,7 +13,7 @@ window.AUCTION = (function () {
     try {
       box = await caches.open("mabi-saved");
       const old = early && await box.match(url), j = old && await old.json();
-      if (j && Date.now() - j.updated < 30 * 864e5) early(j);
+      if (j && Date.now() - (j.updated || Math.max(...j.cats.map(c => c.t))) < 30 * 864e5) early(j);
     } catch (e) { box = null; }
     try {
       const r = await fetch(url, { cache: "no-cache" });
@@ -83,7 +25,7 @@ window.AUCTION = (function () {
   const shared = async () => ((await saved("prices.json")) || {}).items || {}; // 재료 시세
   const market = early => saved("market.json", early); // 경매장 전체: 아이템별 최저가와 매물 수
 
-  const equip = () => saved("equip.json"); // 장비별 세공과 인챈트의 최저가
+  const gear = early => saved("gear.json", early); // 인챈트, 세공, 개조가 붙은 장비
 
   const dye = () => saved("dye.json"); // 염색 앰플의 색상별 최저가
 
@@ -99,10 +41,6 @@ window.AUCTION = (function () {
   const inGroup = new Map(Object.entries(GROUPS).flatMap(([g, l]) => l.split(", ").map(c => [c, g])));
   const groupOf = cat => inGroup.get(cat) || "기타";
 
-  // 옵션 한 줄을 읽기 쉬운 글자로
-  const optionValue = o => [[o.option_value, o.option_value2].filter(v => v !== null && v !== undefined && v !== "").join(" ~ "), o.option_desc].filter(Boolean).join(" ");
-  const optionText = o => [o.option_type, o.option_sub_type, optionValue(o)].filter(Boolean).join(" ");
-
   // 색상 옵션이면 화면에 칠할 색을 돌려줌. "255,120,30", "R:255 G:120 B:30", "#FF781E", "0xFFFF781E" 를 알아봄
   function colorOf(o) {
     if (!/색상/.test(`${o.option_type} ${o.option_sub_type}`)) return null;
@@ -113,16 +51,6 @@ window.AUCTION = (function () {
     return hex ? "#" + hex[1].toLowerCase() : null;
   }
 
-  /*
-    넥슨 검색은 띄어쓰기까지 같아야 찾으므로, 다르게 띄어 쓴 검색어도 함께 만듦
-    "롱소드" -> 롱소드 / 롱,소드 / 롱소,드     "롱 소드" -> 롱,소드 / 롱소드
-  */
-  function spellings(text) {
-    const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean), out = [words.join(",")];
-    if (words.length === 1 && /^[가-힣]{3,7}$/.test(words[0])) for (let n = 1; n < words[0].length; n++) out.push(words[0].slice(0, n) + "," + words[0].slice(n));
-    if (words.length === 2 || words.length === 3) out.push(words.join(""));
-    return { words, keywords: out };
-  }
   const squash = t => String(t || "").replace(/\s+/g, "").toLowerCase();
 
   // "#FF781E", "FF781E", "255,120,30" 을 [255, 120, 30] 으로. 색상 코드가 아니면 null
@@ -140,15 +68,36 @@ window.AUCTION = (function () {
   // 매물에 든 색을 차례대로
   const colorsOf = i => (i.item_option || []).map(colorOf).filter(Boolean).map(readColor);
 
-  // 받아 온 매물 안에서 거르기. 옵션은 띄어 쓴 말이 모두 든 한 줄이 있어야 함
-  function filter(list, f) {
-    const tint = readColor(f.option), words = tint ? [] : f.option.toLowerCase().split(/\s+/).filter(Boolean);
-    const sort = { price: i => i.auction_price_per_unit, total: i => i.auction_price_per_unit * i.item_count, end: i => +new Date(i.date_auction_expire) }[f.sort];
-    return list.filter(i => (!f.name || i.item_name === f.name) && (!f.kind || i.auction_item_category === f.kind) && (f.max === null || i.auction_price_per_unit <= f.max)
-      && (!tint || colorsOf(i).some(c => colorGap(c, tint) <= 60))
-      && (!words.length || (i.item_option || []).some(o => { const t = squash(optionText(o)); return words.every(w => t.includes(w)); })))
-      .sort((a, b) => sort(a) - sort(b));
+  // ---------- 장비 옵션 ----------
+  // 상세에서 보여 줄 순서. 여기 없는 종류는 뒤로
+  const RANK = ["인챈트", "세공 옵션", "에르그", "특별 개조", "장인 개조", "보석 개조", "일반 개조", "세트 효과"];
+  const rank = type => (RANK.indexOf(type) + 1) || 99;
+  /*
+    gear.json 을 화면에서 쓰기 좋게 풀어 줌. 한 줄 = 옵션이 같은 장비
+    { name, cat, min, n, opts: [{ type, sub, value, desc, text }], pre, suf 인챈트, reforge: [{ name, level, key }], extra: 에르그와 특별 개조, tints }
+  */
+  function readGear(g) {
+    const opts = g.opts.map(t => {
+      const [type, sub, value, desc] = t.split("|"), o = { type, sub, value, desc, text: [type, sub, value, desc].join(" ") };
+      if (type === "인챈트") o.enchant = value.replace(/\s*\(.*$/, "");
+      const m = type === "세공 옵션" && value.match(/^(.+?)\s*\(?\s*(\d+)\s*레벨/);
+      if (m) o.reforge = { name: m[1].trim(), level: Number(m[2]), key: squash(m[1]) };
+      if (type === "에르그") o.extra = `에르그 ${sub} ${value.split(" ~ ")[0]}`;
+      if (type === "특별 개조") o.extra = `특별 개조 ${sub}${value}`;
+      return o;
+    });
+    const enchants = new Set(opts.filter(o => o.enchant).map(o => squash(o.enchant)));
+    return { updated: Math.max(...g.cats.map(c => c.t)), missing: g.cats.filter(c => !c.t).map(c => c.name), enchants, rows: g.rows.map(([n, c, min, count, list, tint]) => {
+      const l = list.map(o => opts[o]), of = sub => (l.find(o => o.enchant && o.sub === sub) || {}).enchant || "", pre = of("접두"), suf = of("접미"), reforge = l.filter(o => o.reforge).map(o => o.reforge), name = g.names[n], cat = g.cats[c].name;
+      return { name, cat, group: groupOf(cat), min, n: count, opts: l, pre, suf, preKey: squash(pre), sufKey: squash(suf), reforge, extra: l.filter(o => o.extra).map(o => o.extra), key: squash([pre, suf, name, ...reforge.map(r => r.name)].join(" ")), tints: (tint.match(/.{6}/g) || []).map(t => "#" + t) };
+    }) };
+  }
+  // 찾는 세공이 서로 다른 줄에 모두 있는지. want = [{ name, level 이상 }]
+  function reforged(have, want) {
+    if (!want.length) return true;
+    const [w, ...rest] = want;
+    return have.some((r, i) => r.key.includes(w.name) && r.level >= w.level && reforged(have.filter((x, j) => j !== i), rest));
   }
 
-  return { call, used, exact, shared, market, equip, dye, readColor, hexOf, colorGap, colorsOf, GROUPS, groupOf, filter, optionValue, colorOf, spellings, squash, load, store, KEY, hasKey: () => !!load(KEY) };
+  return { shared, market, gear, dye, readGear, reforged, rank, readColor, hexOf, colorGap, colorsOf, GROUPS, groupOf, colorOf, squash, load, store };
 })();

@@ -16,6 +16,12 @@ window.CALC = (function () {
   // 조달 방법을 고르지 않은 재료의 기본값. 직접 만드는 6티어 재료는 own, 나머지는 auto
   const defaultMode = (data, name) => data.selfMade.includes(name) || name.startsWith("탈틴 농장") ? "own" : "auto";
 
+  function modeOf(data, name, market, seen) {
+    if (market.modes[name]) return market.modes[name];
+    if (market.supply === "own") return data.recipes[name] && !(seen || []).includes(name) ? "craft" : "own";
+    return market.supply === "buy" ? "buy" : defaultMode(data, name);
+  }
+
   // 최대 칸 수와 무게
   function capacity(data, load) {
     const t = data.transports.find(x => x.id === load.transport);
@@ -31,6 +37,9 @@ window.CALC = (function () {
   /*
     재료 1개의 값.
     market = { prices: {이름: 골드}, modes: {이름: auto|buy|craft|own}, rates: {이름: 성공률%} }
+    supply = 방법을 따로 고르지 않은 재료를 구하는 방식
+      own 직접 준비: 만들 수 있으면 만들고 나머지는 직접 모음. 구매로 고른 재료만 골드가 듦
+      buy 모두 구매, 그 밖 mix 구매와 제작 중 싼 쪽
     own(직접 획득)은 던전, 아르바이트, 채집으로 얻은 재료. 골드를 쓰지 않으므로 0
   */
   function material(data, name, market, visiting) {
@@ -49,9 +58,10 @@ window.CALC = (function () {
       const rate = market.rates[name] === undefined ? 100 : market.rates[name];
       if (!missing.length && rate > 0) craft = sum / (recipe.out || 1) / (rate / 100);
     }
-    const mode = market.modes[name] || defaultMode(data, name);
+    const mode = modeOf(data, name, market, visiting);
     let method = mode, cost;
-    if (mode === "buy") cost = buy;
+    if (mode === "buy" && buy === null && craft !== null && !market.modes[name]) { method = "craft"; cost = craft; } // 매물이 없으면 만듦
+    else if (mode === "buy") cost = buy;
     else if (mode === "craft") cost = craft;
     else if (mode === "own") cost = 0;
     else if (craft !== null && (buy === null || craft < buy)) { method = "craft"; cost = craft; }
@@ -221,7 +231,7 @@ window.CALC = (function () {
       const canCraft = data.recipes[name] && !seen.includes(name);
       const r = material(data, name, market, seen);
       // 시세를 모르면 만들 수 있는 것은 만들기로 봄
-      const auto = (market.modes[name] || defaultMode(data, name)) === "auto";
+      const auto = modeOf(data, name, market, seen) === "auto";
       let method = auto && r.cost === null && canCraft ? "craft" : r.method;
       if (method === "craft" && !canCraft) method = "buy";
       const row = rows[name] || (rows[name] = { name, need: 0, short: 0, method, direct: false, uses: [] });
