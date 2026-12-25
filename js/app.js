@@ -76,21 +76,23 @@
   const qtyOf = i => S.qty[i.key] || 0;
   /*
     그 교역소의 짐을 팔 곳. 교역소마다 정한 곳 > 첫 화면의 목적지 > 자동 추천
-    자동 추천: 하루 안에 넣은 마을별 시세로 이번 주 교역품을 다 팔았을 때 가장 많이 받는 곳. 시세가 없으면 거리가 멀어 보통 가장 비싼 발레스
+    자동 추천: 마을별 시세(오늘 넣은 값, 없으면 기준 시세)로 이번 주 교역품을 다 팔았을 때 가장 많이 받는 곳. 시세가 없으면 보통 가장 비싼 발레스
   */
   const FAR = "발레스";
   function bestTown(post) {
     const known = C.itemsOf(D, post).filter(i => D.towns.some(t => townPrice(t, i) !== null));
-    if (!known.length || !(Date.now() - (S.sellAt[post] || 0) < 864e5)) return null;
+    if (!known.length) return null;
     const top = C.compare(D, known.map(item => ({ item, qty: item.limit })), townPrice, bonuses())[0];
     return top.full ? top.town : null;
   }
   const destOf = post => S.towns[post] || (S.top.dest === "auto" ? bestTown(post) || FAR : S.top.dest);
   const typedAt = (town, i) => { const v = S.sell[town + "|" + i.key]; return v === undefined ? null : v; }; // 직접 넣은 판매 시세
   const sharedAt = (town, i) => (D.townPrices[town] || {})[i.name] || null; // 모두가 함께 쓰는 시세
-  const typed = i => typedAt(destOf(i.post), i);
+  // 직접 넣은 시세는 하루 동안 먼저 씀. 하루가 지나면 함께 쓰는 기준 시세가 있을 때 그것으로 돌아감
+  const usable = (town, i) => typedAt(town, i) !== null && (Date.now() - (S.sellAt[i.post] || 0) < 864e5 || sharedAt(town, i) === null);
+  const typed = i => usable(destOf(i.post), i) ? typedAt(destOf(i.post), i) : null;
   const refOf = i => sharedAt(destOf(i.post), i) || i.ducat || null; // 함께 쓰는 시세, 없으면 참고값
-  const townPrice = (town, i) => typedAt(town, i) !== null ? typedAt(town, i) : sharedAt(town, i); // 판매처 비교에는 참고값을 쓰지 않음
+  const townPrice = (town, i) => usable(town, i) ? typedAt(town, i) : sharedAt(town, i); // 판매처 비교에는 참고값을 쓰지 않음
   const priceOf = i => typed(i) !== null ? typed(i) : refOf(i);
   const guaranteeCost = id => { const own = S.guaranteePrice[id], g = D.guarantees.find(x => x.id === id); return id === "none" ? 0 : own !== undefined && own !== null ? own : S.prices[g.item] === undefined ? null : S.prices[g.item]; };
   const market = () => ({ prices: S.prices, modes: S.modes, rates: S.rates, supply: S.top.supply });
@@ -410,7 +412,7 @@
     const at = el && el.closest("#prep") && el.dataset.k ? { g: el.dataset.g, k: el.dataset.k, v: el.value, pos: el.selectionStart, n: twins(el.dataset.g, el.dataset.k).indexOf(el) } : null;
     const again = el && el.closest("#prep") && "ready" in el.dataset, value = again && el.dataset.ready;
     const row = r => { const c = D.recipes[r.name], mode = S.modes[r.name] || "", farm = C.isSeason(D, r.name);
-      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><i class="pic">${ICONS.of(r.name)}</i></label><button type="button" class="mat" data-mat="${r.name}">${r.name}</button>${c ? `<small class="mats">${S.prep.view === "skill" && !farm ? "" : `<span>${c.skill}</span>`}${Object.entries(c.mats).map(([m, n]) => mat(m, n)).join("")}${c.out ? `<span>${c.out}개 제작</span>` : ""}</small>` : ""}${S.prep.view === "skill" ? "" : shopText(r.name)}<small>사용처: ${names3(r.uses)}</small></td>
+      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><i class="pic">${ICONS.of(r.name)}</i></label><button type="button" class="mat" data-mat="${r.name}">${r.name}</button>${c ? `<small class="mats">${S.prep.view === "skill" && !farm ? "" : `<span>${c.skill}</span>`}${Object.entries(c.mats).map(([m, n]) => mat(m, n)).join("")}${c.out ? `<span>${c.out}개 제작</span>` : ""}</small>` : ""}${!c && (D.from[r.name] || D.crops[r.name] || S.prep.view !== "skill") ? D.from[r.name] || D.crops[r.name] ? `<small>얻는 곳: ${D.crops[r.name] || D.from[r.name][0]}</small>` : shopText(r.name) : ""}<small>사용처: ${names3(r.uses)}</small></td>
         <td class="num" data-l="필요"><span>${fmt(r.need)}</span></td>
         <td class="num" data-l="보유">${stepper(r.name)}</td>
         <td class="num" data-l="부족"><b>${r.short > 0 ? fmt(r.short) : "완료"}</b></td>
@@ -473,14 +475,14 @@
     const box = $("card"), n = card[card.length - 1];
     box.classList.toggle("open", !!n);
     if (!n) { box.innerHTML = ""; return; }
-    const r = D.recipes[n], M = market(), rows = C.prep(D, lines(), M, S.have), row = rows.find(x => x.name === n), need = row ? row.need : 0, from = D.crops[n] || (D.shop.includes(n) ? "상점에서 구매 가능" : "");
+    const r = D.recipes[n], M = market(), rows = C.prep(D, lines(), M, S.have), row = rows.find(x => x.name === n), need = row ? row.need : 0, from = [D.crops[n], ...(D.from[n] || []), D.shop.includes(n) && !D.from[n] && "상점에서 구매 가능"].filter(Boolean);
     const times = r && need ? Math.ceil(Math.max(0, row.short) / (r.out || 1)) : 0; // 모자란 만큼 만드는 횟수
     const el = document.activeElement, typing = el && box.contains(el) && el.dataset.g === "have" ? [el.value, el.selectionStart] : null;
     const uses = row ? row.uses : D.posts.flatMap(p => C.itemsOf(D, p.id)).filter(i => i.mats[n]).map(i => i.name).concat(Object.keys(D.recipes).filter(k => D.recipes[k].mats[n] && !k.startsWith("탈틴 농장")));
     box.innerHTML = `<div class="top"><div class="head">${card.length > 1 ? `<button type="button" class="text" data-act="cardback" aria-label="이전 재료">${back}</button>` : ""}<i class="pic">${ICONS.of(n)}</i><h2>${n}</h2><button type="button" class="text" data-act="cardclose" aria-label="닫기">${cross}</button></div>
         <div class="counts"><span>필요<b>${fmt(need)}</b></span><span>보유${stepper(n)}</span><span>부족<b class="${need && row.short <= 0 ? "ok" : ""}">${!need ? 0 : row.short > 0 ? fmt(row.short) : "완료"}</b></span></div></div>
-      <div class="body">${r ? `<h3>${r.skill}${r.out ? `, 한 번에 ${r.out}개` : ""}</h3><ul>${Object.entries(r.mats).map(([m, c]) => `<li>${mat(m)}<span>${fmt(c)}개${times > 1 ? `<small>모두 ${fmt(c * times)}개</small>` : ""}</span></li>`).join("")}</ul>${times > 1 ? `<p class="hint">부족한 ${fmt(row.short)}개를 만들려면 ${fmt(times)}번 제작해요.</p>` : ""}` : `<h3>얻는 곳</h3><p>${from ? from : "아직 정리하지 못했어요."}</p>`}
-        ${r && from ? `<p class="hint">${from}</p>` : ""}
+      <div class="body">${r ? `<h3>${r.skill}${r.out ? `, 한 번에 ${r.out}개` : ""}</h3><ul>${Object.entries(r.mats).map(([m, c]) => `<li>${mat(m)}<span>${fmt(c)}개${times > 1 ? `<small>모두 ${fmt(c * times)}개</small>` : ""}</span></li>`).join("")}</ul>${times > 1 ? `<p class="hint">부족한 ${fmt(row.short)}개를 만들려면 ${fmt(times)}번 제작해요.</p>` : ""}` : ""}
+        ${from.length || !r ? `<h3>${r ? "만들지 않고 얻는 곳" : "얻는 곳"}</h3>${from.length ? from.map(t => `<p>${t}</p>`).join("") : `<p>아직 찾지 못했어요.</p>`}${D.from[n] ? `<p class="hint">유저 글을 모은 정보라 게임과 다를 수 있어요.</p>` : ""}` : ""}
         ${D.crops[n] ? "" : `<h3>비용</h3><p>${advice({ name: n, method: C.material(D, n, M).method }, M)}</p>`}
         ${uses.length ? `<h3>쓰이는 곳</h3><p>${uses.map(u => D.recipes[u] ? mat(u) : u).join(D.recipes[uses[0]] ? " " : ", ")}</p>` : ""}
         <div class="buttons more">${need ? `<button type="button" data-findmat="${n}">재료 준비에서 보기</button>` : ""}</div></div>`;
@@ -500,7 +502,7 @@
     $("sell").innerHTML = `
       <div id="rank"></div>
       <h3 id="towns">마을별 시세 넣기</h3>
-      <p class="hint">시세를 넣으면 교역소마다 가장 많이 받는 마을을 목적지로 추천해요. 마차에서 교역품을 누르면 나오는 마을별 시세 창의 숫자를 그대로 넣어 주세요. Enter를 누르면 다음 마을로 넘어가요.</p>
+      <p class="hint">안 넣어도 되고, 오늘 시세를 확인하고 싶을 때만 넣으면 돼요. 넣으면 교역소마다 가장 많이 받는 마을을 추천해요. 마차에서 교역품을 누르면 나오는 마을별 시세 창의 숫자를 그대로 넣어 주세요. Enter를 누르면 다음 마을로 넘어가요.</p>
       ${chosen().map(id => `<div class="picker"><b>${D.posts.find(p => p.id === id).name}</b>${sellItems().filter(i => i.post === id).map(i => `<button type="button" data-sellitem="${i.key}" aria-pressed="${i.key === item.key}"><i>${ICONS.of(i.name)}</i>${i.name}<small data-filled="${i.key}"></small></button>`).join("")}</div>`).join("")}
       <div class="towns"><p class="now"><i class="pic">${ICONS.of(item.name)}</i><b>${item.name}</b><span class="tier t${item.tier}">T${item.tier}</span><button type="button" class="text" data-act="emptysell">이 교역품 비우기</button></p>
       <div class="towngrid">${D.towns.map(t => `<label class="field">${t}${clearable(`<input inputmode="numeric" autocomplete="off" data-sellat="${t}|${item.key}" value="${typedAt(t, item) === null ? "" : fmt(typedAt(t, item))}" placeholder="${sharedAt(t, item) ? fmt(sharedAt(t, item)) : " "}">`)}</label>`).join("")}</div></div>`;
@@ -512,7 +514,7 @@
     $("rank").innerHTML = chosen().map(id => {
       const L = lines().filter(l => l.item.post === id), list = C.compare(D, L, townPrice, bonuses()), best = list[0], here = destOf(id), at = S.sellAt[id];
       const name = D.posts.find(p => p.id === id).name, some = list.filter(r => r.have), full = list.filter(r => r.full);
-      const head = `<div class="group at-${id}"><div><b>${name}</b><span>${at ? `${new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}에 넣은 시세` : ""}</span></div></div>`;
+      const head = `<div class="group at-${id}"><div><b>${name}</b><span>${at ? `${new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}에 넣은 시세` : D.townPricesDate ? `${D.townPricesDate} 기준 시세` : ""}</span></div></div>`;
       if (!best.total) return head + `<p class="hint">실은 교역품이 없어요.</p>`;
       if (!some.length) return head + `<p class="hint">실은 교역품 ${best.total}종의 마을별 시세를 넣으면 순위가 나와요.</p>`;
       const lack = L.filter(l => l.qty > 0 && !D.towns.some(t => townPrice(t, l.item) !== null)).map(l => l.item.name);
