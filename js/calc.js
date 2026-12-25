@@ -277,6 +277,17 @@ window.CALC = (function () {
     return { now: sum(stops), all: [...out.values()].sort((a, b) => b.rate - a.rate) };
   }
 
+  // 에린 시간(분, 0~1440). 에린 1분 = 실제 1.5초이고 한국 시간 자정에 에린도 0시. shift: 게임 시계와의 차이(에린 분)
+  const erinn = (now, shift) => (((now / 1500 + (shift || 0)) % 1440) + 1440) % 1440;
+  /*
+    희귀 채집물의 지금 상태. at = 에린 분
+    돌려주는 값: { open 지금 채집할 수 있는지, wait 열려 있으면 닫힐 때까지, 닫혀 있으면 열릴 때까지 남은 실제 초 }
+  */
+  function rareAt(r, at) {
+    const from = r.from * 60, len = ((r.to - r.from + 24) % 24) * 60 || 1440, past = (at - from + 1440) % 1440, open = past < len;
+    return { open, wait: (open ? len - past : 1440 - past) * 1.5 };
+  }
+
   // 한정품이 몇 번째로 입고된 때인지. 한국 시간 짝수 시마다 바뀜
   const restock = t => Math.floor((t + 9 * 36e5) / 72e5);
 
@@ -451,5 +462,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, erinn, rareAt, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

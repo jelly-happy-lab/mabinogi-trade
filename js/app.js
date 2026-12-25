@@ -26,6 +26,7 @@
     qty: {},   // 실을 개수
     hand: {},  // 실을 개수를 직접 정한 교역소. 여기에 없으면 정한 순서로 저절로 채움
     have: {},  // 가진 재료 개수
+    gather: { pick: [], only: false, clock: null }, // 희귀 채집물: 고른 것, 고른 것만 보기, 게임 시계와의 차이(에린 분)
     // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주. base: 기본값을 바꾼 차례. sell: 목적지 비교에서 고른 교역품
     prep: { tab: "prep", scope: "load", view: "skill", pick: "", week: null, base: 2, sell: "", show: "all" } // show: 재료 준비에서 all 전체, todo 남은 재료, now 지금 제작 가능
   });
@@ -58,7 +59,7 @@
   let view = "all";
   try { view = sessionStorage.getItem(PICK); } catch (e) { /* 전체로 시작 */ }
   if (!okView(view)) view = "all";
-  const TABS = [["goods", "교역품"], ["prep", "재료 준비"], ["mats", "재료 시세"], ["sell", "목적지 비교"], ["load", "세부 설정"]];
+  const TABS = [["goods", "교역품"], ["prep", "재료 준비"], ["gather", "채집"], ["mats", "재료 시세"], ["sell", "목적지 비교"], ["load", "세부 설정"]];
   const okTab = t => TABS.some(x => x[0] === t);
   const inUrl = () => location.hash.slice(2).split("/")[0], deep = decodeURIComponent(location.hash.slice(2)); // "#/goods" 처럼. "#goods" 로 하면 브라우저가 그 칸으로 화면을 내림
   S.prep.tab = okTab(inUrl()) ? inUrl() : "goods";
@@ -481,6 +482,7 @@
       goods: acts([["fill", "다시 채우기"], ["clear", "비우기"], ["week", "횟수 초기화"]]),
       prep: segs("scope", "필요한 수량의 기준", [["load", "적재 수량 기준"], ["week", "주간 한도 기준"]], S.prep.scope),
       mats: segs("matspick", "골라 보기", [["", "전체"], ["main", "교환 재료"], ["sub", "제작 재료"]], matsPick) + acts([["market", "최신 시세 불러오기"]]),
+      gather: window.documentPictureInPicture ? acts([["float", "작은 창으로 띄우기"]]) : "",
       sell: acts([["copy", "입력한 시세 복사"]])
     }[S.prep.tab] || "");
     // 왼쪽 목록: 그림, 이름, 준비한 정도
@@ -589,6 +591,55 @@
     buildSell(); refresh();
   }
 
+  // ---------- 희귀 채집물 ----------
+  let small = null, gatherKey = ""; // small: 게임 위에 띄운 작은 창
+  const clockShift = () => S.gather.clock === null ? D.clock : S.gather.clock;
+  const erinnNow = () => C.erinn(Date.now(), clockShift());
+  const erinnText = at => { const h = Math.floor(at / 60), m = Math.floor(at % 60); return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${String(m).padStart(2, "0")}`; };
+  const minSec = n => { const t = Math.max(0, Math.ceil(n)); return `${Math.floor(t / 60)}분 ${String(t % 60).padStart(2, "0")}초`; };
+  // 열려 있는 것은 먼저 닫히는 순서, 닫혀 있는 것은 먼저 열리는 순서
+  function rareList(at, onlyPicked) {
+    return D.rare.filter(r => !onlyPicked || S.gather.pick.includes(r.name)).map(r => ({ r, ...C.rareAt(r, at) })).sort((a, b) => b.open - a.open || a.wait - b.wait);
+  }
+  function drawGather() {
+    const box = $("gather"), at = erinnNow(), only = S.gather.only && S.gather.pick.length > 0, list = rareList(at, only);
+    const need = Object.fromEntries(C.prepAll(D, items().map(i => ({ item: i, qty: S.prep.scope === "week" ? leftOf(i) : qtyOf(i) })), market(), S.have).filter(r => r.short > 0).map(r => [r.name, r.short]));
+    const key = JSON.stringify([list.map(x => [x.r.name, x.open]), S.gather, need]);
+    if (key !== gatherKey || !box.innerHTML) {
+      gatherKey = key;
+      const el = document.activeElement, back = el && box.contains(el) ? el.dataset : null;
+      const row = x => { const r = x.r, parts = r.to < r.from ? [[r.from, 24], [0, r.to]] : [[r.from, r.to]];
+        return `<li class="${x.open ? "open" : ""}"><label class="tick"><input type="checkbox" data-rare="${r.name}"${S.gather.pick.includes(r.name) ? " checked" : ""} aria-label="${r.name} 고르기"><i class="pic">${ICONS.of(r.name)}</i></label>
+          <div><b>${r.name}</b>${need[r.name] ? `<em class="need">${fmt(need[r.name])}개 필요</em>` : ""}<small>${r.place}, ${r.skill}</small></div>
+          <div class="day"><span>${parts.map(([a, b]) => `<i style="left:${a / 24 * 100}%;width:${(b - a) / 24 * 100}%"></i>`).join("")}<u></u></span><small>${String(r.from).padStart(2, "0")}:00 ~ ${String(r.to).padStart(2, "0")}:00</small></div>
+          <div class="left"><b data-wait="${r.name}"></b><small>${x.open ? "남음" : "뒤 시작"}</small></div></li>`; };
+      const group = (title, l) => l.length ? `<h3>${title}</h3><ol class="rare">${l.map(row).join("")}</ol>` : "";
+      box.innerHTML = `<div class="clock"><p>에린 시간 <b id="erinn"></b></p><div class="sync"><span>게임 시계와 맞추기</span><button type="button" data-sync="-1" aria-label="에린 1분 늦추기">${minus}</button><button type="button" data-sync="1" aria-label="에린 1분 당기기">${plus}</button></div></div>
+        <div class="prephead"><p class="hint">남은 시간은 실제 시간이에요. 체크한 것만 모아 볼 수 있어요.</p>${segs("rareonly", "보기", [["", "전체"], ["1", "고른 것만"]], only ? "1" : "")}</div>
+        ${group("지금 채집 가능", list.filter(x => x.open)) || `<h3>지금 채집 가능</h3><p class="hint">지금은 없어요.</p>`}${group("다음 순서", list.filter(x => !x.open))}
+        <p class="hint">시간은 게임 생활 가이드, 위치는 유저 정보예요. 채집 스킬에 맞는 특화 전문 효과를 배워야 채집할 수 있어요.</p>`;
+      if (back) { const same = [...box.querySelectorAll("input, button")].find(e => JSON.stringify({ ...e.dataset }) === JSON.stringify({ ...back })); if (same) same.focus({ preventScroll: true }); }
+    }
+    $("erinn").textContent = erinnText(at);
+    box.style.setProperty("--now", (at / 1440 * 100).toFixed(2) + "%");
+    list.forEach(x => { const e = box.querySelector(`[data-wait="${x.r.name}"]`); if (e) e.textContent = minSec(x.wait); });
+  }
+  // 게임 위에 떠 있는 작은 창 (크롬, 엣지). 창 안의 시계로 움직여서 이 탭이 가려져도 멈추지 않음
+  async function openSmall() {
+    if (small) return small.focus();
+    try { small = await documentPictureInPicture.requestWindow({ width: 300, height: 330 }); } catch (e) { return; }
+    const d = small.document, st = d.createElement("style");
+    st.textContent = `body{margin:0;padding:12px 14px;font:14px/1.35 Pretendard,"Malgun Gothic",sans-serif;color:#43285f;background:#fff}p{margin:0 0 8px;font-size:13px;color:#75668a}p b{font-size:19px;color:#43285f;margin-left:4px}h1{margin:10px 0 2px;font-size:12px;color:#75668a}ol{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:4px 0}svg{width:24px;height:24px;display:block}small{display:block;font-size:12px;color:#75668a}li>b{font-variant-numeric:tabular-nums}.open b{color:#d6336c}`;
+    d.head.append(st); d.title = "희귀 채집물";
+    const paint = () => {
+      const at = erinnNow(), list = rareList(at, S.gather.pick.length > 0), li = x => `<li class="${x.open ? "open" : ""}">${ICONS.of(x.r.name)}<span>${x.r.name}<small>${x.r.place}</small></span><b>${minSec(x.wait)}</b></li>`, on = list.filter(x => x.open), next = list.filter(x => !x.open).slice(0, 3);
+      d.body.innerHTML = `<p>에린 <b>${erinnText(at)}</b></p>${on.length ? `<h1>지금 (남은 시간)</h1><ol>${on.map(li).join("")}</ol>` : ""}${next.length ? `<h1>다음 (시작까지)</h1><ol>${next.map(li).join("")}</ol>` : ""}`;
+    };
+    paint(); small.setInterval(paint, 1000);
+    small.addEventListener("pagehide", () => { small = null; });
+  }
+  setInterval(() => { if (S.prep.tab === "gather" && !document.hidden) drawGather(); }, 1000);
+
   // ---------- 화면 전환 ----------
   /*
     화면마다 보던 자리를 기억함. 목록을 내려 보던 중이면 옮겨 간 화면도 전에 보던 자리에서 시작하고, 처음 보는 화면은 목록 맨 위에서 시작
@@ -607,6 +658,7 @@
     document.querySelectorAll("[data-page]").forEach(e => { e.hidden = e.dataset.page !== S.prep.tab; });
     const on = $("tabs").querySelector("[aria-pressed=true]"); $("tabs").scrollLeft = on.offsetLeft - 60;
     drawTools();
+    if (S.prep.tab === "gather") drawGather();
     if (move) settle(); else shown = S.prep.tab + view;
     visit();
   }
@@ -764,6 +816,9 @@
     if (d.tab === "sell") buildSell();
     if (d.tab === "goods") refresh();
     if (d.tab) { S.prep.tab = d.tab; showTab(true); save(); document.querySelector(`[data-tab="${d.tab}"]`).focus({ preventScroll: true }); }
+    if (d.act === "float") openSmall();
+    if (d.sync) { S.gather.clock = clockShift() + Number(d.sync); drawGather(); save(); }
+    if ("rareonly" in d) { S.gather.only = !!d.rareonly; drawGather(); save(); }
     if (d.show) { S.prep.show = d.show; refresh(); const same = document.querySelector(`[data-show="${d.show}"]`); if (same) same.focus({ preventScroll: true }); }
     if (d.makenow) return made(d.name, Number(d.makenow));
     if (d.made) { const v = read($("makeQty")); return made(d.made, v || 0); }
@@ -809,6 +864,7 @@
   document.addEventListener("input", e => {
     const el = e.target, { g, k, t, sell } = el.dataset;
     if (el.id === "makeQty") return;
+    if (el.dataset.rare) { S.gather.pick = S.gather.pick.filter(n => n !== el.dataset.rare).concat(el.checked ? el.dataset.rare : []); drawGather(); return save(); }
     if (g === "have") forget();
     if (el.dataset.ready) {
       const n = el.dataset.ready;
