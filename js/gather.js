@@ -2,14 +2,15 @@
   [채집] 에린 시간에 맞춰 희귀 채집물 19종이 열리고 닫히는 시간을 보여 줍니다. 게임하는 동안 켜 두는 화면입니다.
   - 시간표와 위치는 data.js 의 rare, 게임 시계와의 차이는 clock
   - 부족한 개수는 물물교역에서 적재한 교역품과 보유 수량으로 셈함
-  - 저장: mabi-gather { pick 즐겨찾기 (체크한 것. 모아 보고, 소리로도 알려 줌), only 즐겨찾기만 보기, clock 게임 시계와의 차이(에린 분), sound 열릴 때 소리 }
+  - 저장: mabi-gather { pick 즐겨찾기 (체크한 것. 모아 보고, 소리로도 알려 줌), view 보기 (time 시간순, skill 스킬별, fav 즐겨찾기만), clock 게임 시계와의 차이(에린 분), sound 열릴 때 소리 }
 */
 (function () {
   const D = DATA, C = CALC, A = AUCTION, $ = id => document.getElementById(id), KEY = "mabi-gather", TRADE = "mabi-trade-v1";
   const read = k => { try { return JSON.parse(A.load(k)) || {}; } catch (e) { return {}; } }, fmt = n => Math.round(n).toLocaleString("ko-KR");
   let trade = read(TRADE);
   // 채집이 물물교역 화면 안에 있던 때의 설정(trade.gather)도 이어받음
-  const kept = A.load(KEY) ? read(KEY) : trade.gather || {}, S = { pick: [], only: false, clock: null, sound: false, ...kept };
+  const kept = A.load(KEY) ? read(KEY) : trade.gather || {}, S = { pick: [], view: kept.only ? "fav" : "time", clock: null, sound: false, ...kept };
+  delete S.only; if (!["time", "skill", "fav"].includes(S.view)) S.view = "time";
   S.pick = Array.isArray(S.pick) ? S.pick.filter(n => D.rare.some(r => r.name === n)) : [];
   if (typeof S.clock !== "number") S.clock = null;
   const save = () => A.store(KEY, JSON.stringify(S));
@@ -32,7 +33,7 @@
   // ---------- 화면 ----------
   let drawn = "", need = shorts();
   function draw() {
-    const at = now(), only = S.only && S.pick.length > 0, rows = list(at, only), box = $("rare"), key = JSON.stringify([rows.map(x => [x.r.name, x.open]), S, need]);
+    const at = now(), rows = list(at, S.view === "fav"), box = $("rare"), key = JSON.stringify([rows.map(x => [x.r.name, x.open]), S, need]);
     if (key !== drawn) {
       drawn = key;
       const el = document.activeElement, back = el && box.contains(el) ? el.dataset.rare : null;
@@ -41,9 +42,15 @@
           <div><b>${r.name}</b>${S.sound && S.pick.includes(r.name) ? `<span class="rings" title="열릴 때 소리로 알려 줘요">${speaker(true)}</span>` : ""}${need[r.name] ? `<em class="need">${fmt(need[r.name])}개 필요</em>` : ""}<small>${r.place}, ${r.skill}</small></div>
           <div class="day"><span>${parts.map(([a, b]) => `<i style="left:${a / 24 * 100}%;width:${(b - a) / 24 * 100}%"></i>`).join("")}<u></u></span><small>${String(r.from).padStart(2, "0")}:00 ~ ${String(r.to).padStart(2, "0")}:00</small></div>
           <div class="left"><b data-wait="${r.name}"></b><small>${x.open ? "남음" : "이후 시작"}</small></div></li>`; };
-      const group = (title, l) => `<h2>${title}</h2>${l.length ? `<ol class="rare">${l.map(row).join("")}</ol>` : `<p class="hint">지금은 없어요.</p>`}`;
-      box.innerHTML = group("지금 채집 가능", rows.filter(x => x.open)) + group("다음 순서", rows.filter(x => !x.open));
-      document.querySelectorAll("[data-only]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.only === "1") === only)));
+      const group = (title, l, note) => `<h2>${title}${note ? `<small>${note}</small>` : ""}</h2>${l.length ? `<ol class="rare">${l.map(row).join("")}</ol>` : `<p class="hint">지금은 없어요.</p>`}`;
+      const mine = x => S.pick.includes(x.r.name), rest = S.view === "time" ? rows.filter(x => !mine(x)) : rows, none = `<p class="empty">아직 즐겨찾기한 채집물이 없어요. 시간순이나 스킬별에서 채집물을 체크하면 여기에 모여요.</p>`;
+      const byTime = l => group("지금 채집 가능", l.filter(x => x.open)) + group("다음 순서", l.filter(x => !x.open));
+      box.innerHTML = S.view === "skill"
+        // 같은 스킬끼리 붙이고, 그 안에서는 에린 시간 순서
+        ? Object.entries(D.rareKinds).map(([kind, skills]) => group(kind, rows.filter(x => skills.includes(x.r.skill)).sort((p, q) => skills.indexOf(p.r.skill) - skills.indexOf(q.r.skill) || p.r.from - q.r.from), skills.join(", "))).join("")
+        : S.view === "fav" ? (S.pick.length ? byTime(rows) : none)
+        : (S.pick.length ? group("즐겨찾기", rows.filter(mine)) : "") + byTime(rest);
+      document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === S.view)));
       $("sound").checked = S.sound; $("soundState").textContent = S.sound ? "켜짐" : "꺼짐";
       if (back) { const same = box.querySelector(`[data-rare="${back}"]`); if (same) same.focus({ preventScroll: true }); }
     }
@@ -118,7 +125,7 @@
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset;
     if (d.sync) { S.clock = shift() + Number(d.sync); heard = null; draw(); save(); }
-    if ("only" in d) { S.only = d.only === "1"; draw(); save(); if (S.only && !S.pick.length) $("soundMsg").textContent = "아래에서 채집물을 체크하면 즐겨찾기에 모여요."; }
+    if (d.view) { S.view = d.view; draw(); save(); }
     if (d.act === "ring") { const w = wake(); if (w) w.then(ring); }
     if (d.act === "float") openSmall();
   });
@@ -133,7 +140,7 @@
   window.addEventListener("pageshow", () => { trade = read(TRADE); need = shorts(); draw(); });
 
   window.QUICK_GO = name => {
-    if (S.only && !S.pick.includes(name)) { S.only = false; save(); }
+    if (S.view === "fav" && !S.pick.includes(name)) { S.view = "time"; save(); }
     draw();
     const el = document.querySelector(`[data-rare="${name}"]`); if (el) el.closest("li").scrollIntoView({ block: "center" });
   };
