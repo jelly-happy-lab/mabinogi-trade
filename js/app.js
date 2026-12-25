@@ -527,17 +527,19 @@
 
   // ---------- 목적지 비교 ----------
   const sellItems = () => chosen().flatMap(id => C.itemsOf(D, id).sort((a, b) => b.tier - a.tier));
-  const nowItem = () => { const list = sellItems(); return list.find(i => i.key === S.prep.sell) || list[0]; };
+  const nowItem = () => { const list = sellItems(); return S.prep.sell === "all" ? null : list.find(i => i.key === S.prep.sell) || null; }; // 없으면 교역소별 합계를 봄
   const filledTowns = i => D.towns.filter(t => typedAt(t, i) !== null).length;
   // 게임의 마을별 시세 창과 같은 순서. 교역품 하나를 고르고 열두 마을을 이어서 넣음
   function drawSellSide(item) {
-    fillBox($("sellSide"), sideList($("sellSide"), chosen().map(id => `<h3>${D.posts.find(p => p.id === id).name}</h3>` + sellItems().filter(i => i.post === id).map(i => sideItem("sellitem", i.key, i.key === item.key, ICONS.of(i.name), i.name, filledTowns(i), D.towns.length, D.towns.some(t => sharedAt(t, i)) ? "기준" : "")).join("")).join("")));
+    const whole = chosen().length > 1 ? "교역소별 합계" : `${D.posts.find(p => p.id === chosen()[0]).name} 전체`;
+    fillBox($("sellSide"), sideList($("sellSide"), `<button type="button" data-sellitem="all" aria-pressed="${!item}"><i>${ICONS.post(chosen().length > 1 ? "all" : chosen()[0])}</i><span>${whole}</span></button>` + chosen().map(id => `<h3>${D.posts.find(p => p.id === id).name}</h3>` + sellItems().filter(i => i.post === id).map(i => sideItem("sellitem", i.key, !!item && i.key === item.key, ICONS.of(i.name), i.name, filledTowns(i), D.towns.length, D.towns.some(t => sharedAt(t, i)) ? "기준" : "")).join("")).join("")));
   }
   function buildSell() {
     const item = nowItem();
-    if (!item) { fillBox($("sellSide"), ""); $("sell").innerHTML = `<p>세부 설정에서 이번 주에 갈 교역소를 선택해 주세요.</p>`; return; }
-    S.prep.sell = item.key;
+    if (!chosen().length) { fillBox($("sellSide"), ""); $("sell").innerHTML = `<p>세부 설정에서 이번 주에 갈 교역소를 선택해 주세요.</p>`; return; }
     drawSellSide(item);
+    if (!item) { $("sell").innerHTML = `<div id="rank"></div>`; return drawRank(); }
+    S.prep.sell = item.key;
     $("sell").innerHTML = `
       <div class="towns"><p class="now"><i class="pic">${ICONS.of(item.name)}</i><b>${item.name}</b><span class="tier t${item.tier}">T${item.tier}</span><button type="button" class="text" data-act="emptysell">이 교역품 비우기</button></p>
       <div class="towngrid">${D.towns.map(t => `<label class="field">${t}${clearable(`<input inputmode="numeric" autocomplete="off" data-sellat="${t}|${item.key}" value="${typedAt(t, item) === null ? "" : fmt(typedAt(t, item))}" placeholder="${sharedAt(t, item) ? fmt(sharedAt(t, item)) : " "}">`)}</label>`).join("")}</div>
@@ -547,8 +549,9 @@
   }
   function drawRank() {
     if (!$("rank")) return;
-    if (nowItem()) drawSellSide(nowItem());
-    $("rank").innerHTML = chosen().map(id => {
+    const item = nowItem();
+    drawSellSide(item);
+    $("rank").innerHTML = chosen().filter(id => !item || id === item.post).map(id => {
       const L = lines().filter(l => l.item.post === id), list = C.compare(D, L, townPrice, bonuses()), best = list[0], here = destOf(id), at = S.sellAt[id];
       const name = D.posts.find(p => p.id === id).name, some = list.filter(r => r.have), full = list.filter(r => r.full);
       const head = `<div class="group at-${id}"><div><i class="mark">${ICONS.post(id)}</i><b>${name}</b><span>${at ? `${new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })} 입력` : D.townPricesDate ? `${D.townPricesDate} 기준 시세` : ""}</span></div></div>`;
@@ -727,8 +730,8 @@
     }
     if ("matspick" in d) { matsPick = d.matspick; buildMats(); refresh(); toTop(); }
     if (d.post) { look(d.post); if (lastY >= heroEnd() - 1) settle(); else shown = S.prep.tab + view; visit(); }
-    if ("tosell" in d) { S.prep.sell = (sellItems().find(i => i.post === d.tosell) || nowItem() || {}).key || ""; S.prep.tab = "sell"; buildSell(); showTab(true); save(); }
-    if (d.sellitem) { S.prep.sell = d.sellitem; buildSell(); save(); const f = document.querySelector("[data-sellat]"); if (f && matchMedia("(min-width: 701px)").matches) f.focus({ preventScroll: true }); }
+    if ("tosell" in d) { if (d.tosell) look(d.tosell); S.prep.sell = d.tosell ? "all" : (nowItem() || sellItems()[0] || {}).key || "all"; S.prep.tab = "sell"; buildSell(); showTab(true); save(); }
+    if (d.sellitem) { S.prep.sell = d.sellitem; buildSell(); refresh(); const f = document.querySelector("[data-sellat]"); if (f && matchMedia("(min-width: 701px)").matches) f.focus({ preventScroll: true }); }
     if (d.settown) { const [post, town] = d.settown.split("|"); S.towns[post] = town; buildGoods(); refresh(); }
     if (d.act === "emptysell") { const i = nowItem(); D.towns.forEach(t => { delete S.sell[t + "|" + i.key]; }); buildSell(); refresh(); }
     if (d.tab === "goods") buildGoods();

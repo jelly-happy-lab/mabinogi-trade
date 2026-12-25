@@ -238,6 +238,40 @@ window.DATA = {
   // ===== 목적지 =====
   towns: ["티르 코네일", "던바튼", "반호르", "이멘 마하", "탈틴", "타라", "카브", "벨바스트", "켈라", "필리아", "코르", "발레스"],
 
+  /*
+    ===== 일반교역 =====
+    게임 화면 24장에서 옮김 (2026-12-25 18:41~18:53). 모든 칸이 "시세 - 차익 = 구매가"로 맞음
+    sell 은 towns 와 같은 순서이고, 산 마을은 null. buy 는 신용도 할인이 들어간 값
+    시세는 5분마다 바뀌므로 어디가 대체로 비싼지 보는 기준으로만 씀. 한정품(limited)은 짝수 시 정각~4분 사이에 입고
+  */
+  goodsDate: "2026. 12. 25. 저녁",
+  goods: [
+    { from: "티르 코네일", name: "러블리 포션", stack: 25, weight: 3, buy: 153, limited: true, sell: [null, 195, 250, 248, 233, 244, 154, 277, 157, 352, 299, 338] },
+    { from: "던바튼", name: "서큐버스 수영복", stack: 5, weight: 6, buy: 635, limited: true, sell: [732, null, 1040, 845, 1184, 627, 531, 663, 765, 1704, 1122, 1610] },
+    { from: "반호르", name: "납", stack: 16, weight: 18, buy: 808, limited: true, sell: [1041, 982, null, 1088, 1029, 1033, 868, 1233, 1333, 896, 1532, 1396] },
+    { from: "이멘 마하", name: "통곰 바베큐", stack: 12, weight: 14, buy: 611, limited: true, sell: [850, 713, 867, null, 889, 808, 702, 956, 747, 1194, 1133, 1003] },
+    { from: "탈틴", name: "연금 결정", stack: 8, weight: 5, buy: 671, limited: true, sell: [913, 955, 829, 997, null, 955, 972, 947, 1115, 1505, 1451, 829] },
+    { from: "타라", name: "대형 와인랙", stack: 2, weight: 90, buy: 8395, limited: true, sell: [9987, 9910, 10549, 9219, 8911, null, 10064, 8438, 10912, 13762, 14146, 11141] },
+    { from: "카브", name: "네이드 비늘", stack: 28, weight: 2, buy: 183, limited: true, sell: [261, 126, 262, 139, 284, 317, null, 150, 177, 293, 396, 315] },
+    { from: "벨바스트", name: "모조 모르간트 헬멧", stack: 6, weight: 30, buy: 4598, limited: true, sell: [5274, 2650, 5503, 5462, 5748, 6067, 2527, null, 3506, 5836, 5680, 3463] },
+    { from: "켈라", name: "카이피 선인장 에센스", stack: 26, weight: 2, buy: 543, limited: true, sell: [614, 378, 719, 526, 714, 735, 368, 432, null, 819, 772, 475] },
+    { from: "필리아", name: "필리아 식 육포", stack: 12, weight: 20, buy: 1369, limited: true, sell: [2229, 1739, 1985, 1629, 2203, 2200, 2154, 2207, 2030, null, 1735, 2112] },
+    { from: "필리아", name: "론가 천연 암염", stack: 5, weight: 40, buy: 2045, sell: [3223, 3114, 2866, 3214, 3227, 3221, 3117, 3179, 3050, null, 2431, 3089] },
+    { from: "필리아", name: "건조 사프란", stack: 10, weight: 25, buy: 852, sell: [1490, 1458, 1321, 1488, 1507, 1503, 1477, 1507, 1465, null, 1164, 1429] },
+    { from: "필리아", name: "계피 향수", stack: 15, weight: 22, buy: 555, sell: [1078, 1047, 949, 1085, 1085, 1098, 1052, 1080, 1067, null, 802, 1044] },
+    { from: "필리아", name: "유리 조약돌", stack: 60, weight: 10, buy: 76, sell: [288, 269, 224, 291, 281, 298, 276, 295, 275, null, 167, 273] },
+    { from: "코르", name: "쿠르클레 천연 고무", stack: 8, weight: 5, buy: 1007, limited: true, sell: [1643, 1447, 1645, 1709, 1031, 1846, 1758, 1198, 1532, 1315, null, 1268] },
+    { from: "코르", name: "유물 복원 도구 세트", stack: 70, weight: 2, buy: 71, sell: [133, 129, 132, 137, 137, 137, 130, 133, 110, 90, null, 97] },
+    { from: "코르", name: "라테르 라즈베리", stack: 60, weight: 2, buy: 54, sell: [123, 126, 125, 121, 126, 127, 123, 113, 90, 77, null, 86] },
+    { from: "코르", name: "의식용 대형 가면", stack: 40, weight: 3, buy: 58, sell: [156, 152, 155, 157, 155, 154, 151, 151, 116, 90, null, 99] },
+    { from: "코르", name: "쿠르클레 유적 기념품", stack: 50, weight: 2, buy: 10, sell: [79, 75, 75, 83, 81, 79, 74, 68, 37, 32, null, 46] },
+    { from: "발레스", name: "발레스 보드카", stack: 16, weight: 2, buy: 1163, limited: true, sell: [1627, 1220, 1509, 1669, 1580, 1572, 1610, 1559, 1040, 1598, 1262, null] },
+    { from: "발레스", name: "스노우 보드", stack: 20, weight: 3, buy: 1036, sell: [1233, 1199, 1162, 1234, 1236, 1241, 1220, 1241, 1235, 1227, 1031, null] },
+    { from: "발레스", name: "스케이트 슈즈", stack: 50, weight: 1, buy: 207, sell: [279, 275, 252, 280, 279, 280, 278, 277, 282, 273, 236, null] },
+    { from: "발레스", name: "천연 빙하 생수", stack: 35, weight: 2, buy: 119, sell: [210, 204, 199, 211, 209, 211, 209, 206, 206, 207, 181, null] },
+    { from: "발레스", name: "발레스 패디드 코트", stack: 50, weight: 1, buy: 41, sell: [131, 80, 75, 127, 131, 128, 38, 55, 132, 92, 53, null] }
+  ],
+
   // ===== 이동 시간 =====
   /*
     교역 중에는 마나터널을 탈 수 없어서 육로와 배만 있음
@@ -291,17 +325,18 @@ window.DATA = {
   // ===== 판매 보너스 =====
   masteryRanks: ["없음", "F", "E", "D", "C", "B", "A", "9", "8", "7", "6", "5", "4", "3", "2", "1"], // 순서가 곧 % (1랭크 = 15%)
   // item: 경매장에서 파는 이름. pct: 물물교환 판매액 증가, instant: 바로 받는 시즌 두카트 (null = 확인 못 함)
+  // pct: 물물교역 판매액에 붙는 %, trade: 일반교역 차익에 붙는 %
   guarantees: [
-    { id: "none",   name: "사용 안 함",           pct: 0,   instant: 0 },
-    { id: "ogre",   name: "오거의 보증서", item: "오거의 보증서(거래 가능)",        pct: 15,  instant: 300 },
-    { id: "goblin", name: "고블린의 보증서", item: "고블린의 보증서(거래 가능)",      pct: 20,  instant: 400 },
-    { id: "imp",    name: "임프의 보증서", item: "임프의 보증서(거래 가능)",        pct: 25,  instant: 500 },
-    { id: "ogre2",  name: "오거의 고급 보증서", item: "오거의 고급 보증서(거래 가능)",   pct: 45,  instant: 900 },
-    { id: "goblin2",name: "고블린의 고급 보증서", item: "고블린의 고급 보증서(거래 가능)", pct: 60,  instant: 1200 },
-    { id: "imp2",   name: "임프의 고급 보증서", item: "임프의 고급 보증서(거래 가능)",   pct: 75,  instant: 1500 },
-    { id: "imp3",   name: "임프의 특별한 보증서", item: "임프의 특별한 보증서 (거래 1회 가능)", pct: 150, instant: null },
+    { id: "none",   name: "사용 안 함",           pct: 0, trade: 0,   instant: 0 },
+    { id: "ogre",   name: "오거의 보증서", item: "오거의 보증서(거래 가능)",        pct: 15, trade: 30,  instant: 300 },
+    { id: "goblin", name: "고블린의 보증서", item: "고블린의 보증서(거래 가능)",      pct: 20, trade: 40,  instant: 400 },
+    { id: "imp",    name: "임프의 보증서", item: "임프의 보증서(거래 가능)",        pct: 25, trade: 50,  instant: 500 },
+    { id: "ogre2",  name: "오거의 고급 보증서", item: "오거의 고급 보증서(거래 가능)",   pct: 45, trade: 90,  instant: 900 },
+    { id: "goblin2",name: "고블린의 고급 보증서", item: "고블린의 고급 보증서(거래 가능)", pct: 60, trade: 120,  instant: 1200 },
+    { id: "imp2",   name: "임프의 고급 보증서", item: "임프의 고급 보증서(거래 가능)",   pct: 75, trade: 150,  instant: 1500 },
+    { id: "imp3",   name: "임프의 특별한 보증서", item: "임프의 특별한 보증서 (거래 1회 가능)", pct: 150, trade: 200, instant: null },
     // goldOut: 골드에는 붙지 않음, free: 거래할 수 없어 가격이 없음 (2026-12-25 게임 아이템 설명)
-    { id: "irusha", name: "이루샤의 특별한 보증서", pct: 75, instant: 3000, goldOut: true, free: true }
+    { id: "irusha", name: "이루샤의 특별한 보증서", pct: 75, trade: 300, instant: 3000, goldOut: true, free: true }
   ],
 
   /*

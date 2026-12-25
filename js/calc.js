@@ -228,6 +228,55 @@ window.CALC = (function () {
     return Object.fromEntries(data.towns.filter(t => best[t]).map(t => [t, best[t]]));
   }
 
+  /*
+    일반교역: 교역품 하나를 가득 싣고 각 마을에 팔았을 때. 보너스와 보증서는 차익에만 붙음
+    price(마을 또는 "buy", 교역품) = 시세, way = travel 의 결과, extra = 교환과 복귀에 드는 분
+    돌려주는 값: { qty, cost, towns: [{ town, sell, profit, min, rate 1분당 차익 }] }
+  */
+  function haul(data, good, cap, price, bonuses, way, extra) {
+    const g = data.guarantees.find(x => x.id === bonuses.guarantee), buy = price("buy", good);
+    const mul = (1 + ((bonuses.mastery || 0) + (bonuses.harmony || 0) + (bonuses.william || 0) + (bonuses.other || 0) + g.trade) / 100) * (bonuses.double ? 2 : 1);
+    const qty = Math.min(Math.floor(cap.weight / good.weight), cap.slots * good.stack);
+    const towns = data.towns.filter(t => t !== good.from && price(t, good)).map(town => {
+      const sell = price(town, good), diff = (sell - buy) * qty, profit = (diff > 0 ? diff * mul : diff) + (g.instant || 0), min = way[town] ? way[town].min : null;
+      return { town, sell, profit, min, rate: min === null ? null : profit / (min + extra) };
+    });
+    return { qty, cost: buy * qty, towns };
+  }
+
+  /*
+    한 마을의 교역품을 섞어 싣기. goods 는 교역소 목록 순서(아래가 비싼 것), value(교역품) = 개당 차익
+    칸을 나누는 모든 방법을 견주고, 무게가 모자라면 무게당 차익이 큰 것부터 실음. 손해인 교역품은 싣지 않음
+    bottom: 목록 아래부터 채웠을 때 (비교용)
+  */
+  function mix(goods, cap, value) {
+    const list = goods.map(g => ({ g, v: value(g) })).filter(x => x.v > 0), sum = r => r.reduce((n, x) => n + x.qty * x.v, 0), light = list.slice().sort((a, b) => b.v / b.g.weight - a.v / a.g.weight);
+    let best = [], top = 0;
+    const slots = new Map();
+    const pack = () => { let w = cap.weight; return light.map(x => { const qty = Math.min((slots.get(x) || 0) * x.g.stack, Math.floor(w / x.g.weight)); w -= qty * x.g.weight; return { ...x, qty }; }).filter(x => x.qty); };
+    (function share(i, left) {
+      if (i === list.length - 1 || !list.length) { if (list.length) slots.set(list[i], left); const r = pack(), t = sum(r); if (t > top) { top = t; best = r; } return; }
+      for (let n = 0; n <= left; n++) { slots.set(list[i], n); share(i + 1, left - n); }
+    })(0, cap.slots);
+    let s = cap.slots, w = cap.weight;
+    const bottom = goods.slice().reverse().map(g => { const qty = Math.min(s * g.stack, Math.floor(w / g.weight)); s -= Math.ceil(qty / g.stack); w -= qty * g.weight; return { g, v: value(g), qty }; }).filter(x => x.qty);
+    return { best, total: top, bottom, bottomTotal: sum(bottom) };
+  }
+
+  /*
+    같은 마을들을 같은 횟수만큼 들르는 모든 순서. leg(출발, 도착) = { total, min }. 바로 이어서 같은 마을에 가지는 않음
+    돌려주는 값: [{ stops, total, min, rate 1분당 }] 1분당 차익이 큰 순서
+  */
+  function routes(stops, leg) {
+    const memo = {}, legOf = (a, b) => memo[a + ">" + b] = memo[a + ">" + b] || leg(a, b), out = new Map();
+    const sum = r => { let total = 0, min = 0; for (let i = 1; i < r.length; i++) { const l = legOf(r[i - 1], r[i]); total += l.total; min += l.min; } return { stops: r, total, min, rate: min ? total / min : 0 }; };
+    (function put(done, rest) {
+      if (!rest.length) { out.set(done.join(), sum(done)); return; }
+      rest.forEach((t, i) => { if (done[done.length - 1] !== t && rest.indexOf(t) === i) put([...done, t], rest.filter((_, k) => k !== i)); });
+    })([], stops);
+    return { now: sum(stops), all: [...out.values()].sort((a, b) => b.rate - a.rate) };
+  }
+
   // 배가 떠날 때까지 남은 초. 에린 1분 = 실제 1.5초
   function sailsIn(ship, now) {
     const at = now / 1500 % 1440;
@@ -368,5 +417,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, haul, mix, routes, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();
