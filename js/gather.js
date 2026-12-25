@@ -43,13 +43,13 @@
       const group = (title, l) => `<h2>${title}</h2>${l.length ? `<ol class="rare">${l.map(row).join("")}</ol>` : `<p class="hint">지금은 없어요.</p>`}`;
       box.innerHTML = group("지금 채집 가능", rows.filter(x => x.open)) + group("다음 순서", rows.filter(x => !x.open));
       document.querySelectorAll("[data-only]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.only === "1") === only)));
-      $("sound").checked = S.sound;
+      $("sound").checked = S.sound; $("soundState").textContent = S.sound ? "켜짐" : "꺼짐";
       if (back) { const same = box.querySelector(`[data-rare="${back}"]`); if (same) same.focus({ preventScroll: true }); }
     }
     $("erinn").textContent = timeText(at);
     box.style.setProperty("--now", (at / 1440 * 100).toFixed(2) + "%");
     rows.forEach(x => { const e = box.querySelector(`[data-wait="${x.r.name}"]`); if (e) e.textContent = minSec(x.wait); });
-    const say = !S.sound ? "" : !S.pick.length ? "소리로 알려 줄 채집물을 아래에서 체크해 주세요." : audio && audio.state === "running" ? `체크한 ${S.pick.length}종이 열릴 때 소리가 나요. 이 페이지를 닫으면 울리지 않아요.` : "브라우저 규칙 때문에 화면을 한 번 눌러야 소리가 나요.";
+    const say = !S.sound ? "" : !S.pick.length ? "아래에서 채집물을 체크하면 열리는 순간 소리로 알려 줘요." : audio && audio.state === "running" ? `체크한 ${S.pick.length}종이 열리는 순간 한 번씩 울려요. 이 페이지를 닫으면 울리지 않아요.` : "브라우저 규칙 때문에 화면을 한 번 눌러야 소리가 나요.";
     if ($("soundMsg").textContent !== say) $("soundMsg").textContent = say;
   }
 
