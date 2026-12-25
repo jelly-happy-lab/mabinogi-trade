@@ -465,5 +465,12 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, erinn, rareAt, rareOpened, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  // 시세 추이. list = [[날짜 번호, 가격]]. gap = 마지막 날이 그 앞 날들의 평균보다 몇 % 높은지. 앞 날이 3일은 있어야 견줌
+  function trend(list) {
+    if (!list || !list.length) return null;
+    const p = list.map(x => x[1]), last = p[p.length - 1], before = p.slice(0, -1), avg = before.reduce((s, v) => s + v, 0) / before.length;
+    return { days: p.length, last, low: Math.min(...p), high: Math.max(...p), gap: before.length < 3 ? null : Math.round((last / avg - 1) * 100) };
+  }
+
+  return { trend, itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, erinn, rareAt, rareOpened, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

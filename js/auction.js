@@ -23,6 +23,7 @@ window.AUCTION = (function () {
     } catch (e) { return null; }
   }
   const shared = async () => ((await saved("prices.json")) || {}).items || {}; // 재료 시세
+  const history = async () => ((await saved("history.json")) || {}).items || {}; // 재료 시세를 하루에 하나씩, 최근 30일
   const market = early => saved("market.json", early); // 경매장 전체: 아이템별 최저가와 매물 수
 
   const gear = early => saved("gear.json", early); // 인챈트, 세공, 개조가 붙은 장비
@@ -99,5 +100,5 @@ window.AUCTION = (function () {
     return have.some((r, i) => r.key.includes(w.name) && r.level >= w.level && reforged(have.filter((x, j) => j !== i), rest));
   }
 
-  return { shared, market, gear, dye, readGear, reforged, rank, readColor, hexOf, colorGap, colorsOf, GROUPS, groupOf, colorOf, squash, load, store };
+  return { shared, history, market, gear, dye, readGear, reforged, rank, readColor, hexOf, colorGap, colorsOf, GROUPS, groupOf, colorOf, squash, load, store };
 })();

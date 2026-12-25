@@ -171,5 +171,23 @@ window.COLLECT = (function () {
     }
   }
 
-  return { run, scan, canScan, room, due, names, label, optionsOf, CATS, EQUIP, EQUIP_SMALL, DYE, DAY_MAX };
+  /*
+    재료 시세를 하루에 하나씩, 그날의 가장 낮은 값으로 남김. 30일이 지난 것은 지움 (넥슨 자료 보관 기한)
+    old: 지난 기록, lists: 재료 시세 묶음들. 돌려주는 값: { updated, items: { 이름: [[날짜 번호, 가격]] } }. 날짜 번호 = 1970년부터 센 한국 날짜
+  */
+  const dayOf = t => Math.floor((t + 9 * HOUR) / DAY);
+  function history(old, lists, now) {
+    const items = {}, first = dayOf(now) - 29;
+    const put = (name, day, p) => {
+      if (day < first || !(p > 0)) return;
+      const l = items[name] = items[name] || [], had = l.find(x => x[0] === day);
+      if (had) had[1] = Math.min(had[1], p); else l.push([day, p]);
+    };
+    Object.entries((old && old.items) || {}).forEach(([n, l]) => l.forEach(([day, p]) => put(n, day, p)));
+    lists.forEach(l => Object.entries(l || {}).forEach(([n, r]) => put(n, dayOf(r.t), r.p)));
+    Object.values(items).forEach(l => l.sort((a, b) => a[0] - b[0]));
+    return { source: "Data based on NEXON Open API", updated: now, items };
+  }
+
+  return { history, run, scan, canScan, room, due, names, label, optionsOf, CATS, EQUIP, EQUIP_SMALL, DYE, DAY_MAX };
 })();

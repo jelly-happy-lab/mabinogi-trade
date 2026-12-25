@@ -119,10 +119,10 @@
       + (past.length ? `<span class="hint">최근 검색</span>` + past.map(w => chip(w, "forget")).join("") + (past.length > 1 ? `<button type="button" class="text" data-act="forgetall">모두 삭제</button>` : "") : "");
   }
 
-  // 같은 아이템 등록가의 중간값과 견줌. 옵션이 붙은 장비는 옵션마다 값이 달라서 참고만
+  // 같은 아이템 등록가의 중간값과 견줌. 장비는 인챈트와 세공에 따라 값이 제각각이라 보여 주지 않음
   function middle(i) {
     const item = i.hex ? null : i.mid ? i : data.item && data.item.rows.find(x => x.name === i.name);
-    if (!item || !item.mid || item.n < 3) return "";
+    if (!item || !item.mid || item.n < 3 || ["무기", "방어구", "장신구"].includes(item.group)) return "";
     const gap = Math.round((i.min / item.mid - 1) * 100);
     return `<p class="hint">등록가 중간값 ${fmt(item.mid)}골드${gap ? `, ${Math.abs(gap)}% ${gap < 0 ? "저렴" : "비쌈"}` : ""}</p>`;
   }

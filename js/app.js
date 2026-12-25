@@ -228,12 +228,26 @@
       <p class="hint">시세는 보너스 적용 전 개당 가격이고, 교환 완료를 누르면 남은 횟수와 보유 재료에서 차감돼요. 남은 횟수는 매주 목요일 오전 7시에 초기화돼요.</p>` : `<p>세부 설정에서 이번 주에 갈 교역소를 선택해 주세요.</p>`}`;
   }
 
+  let past = {}; // 재료 시세 기록 (하루에 하나씩, 최근 30일)
+  // 평소보다 5% 넘게 싸거나 비쌀 때만 알려 줌. 직접 넣은 시세에는 붙이지 않음
+  function trendText(n) {
+    const t = S.auto[n] ? C.trend(past[n]) : null;
+    return t && t.gap !== null && Math.abs(t.gap) >= 5 ? `평소보다 ${Math.abs(t.gap)}% ${t.gap < 0 ? "저렴" : "비쌈"}` : "";
+  }
+  function trendBox(n) {
+    const l = past[n], t = C.trend(l); if (!t) return "";
+    if (t.days < 2) return `<h3>시세 추이</h3><p class="hint">시세를 모으기 시작했어요. 다음 날 시세부터 그래프로 보여 드려요.</p>`;
+    const from = l[0][0], span = l[l.length - 1][0] - from, X = d => 6 + (d - from) / span * 288, Y = p => t.high === t.low ? 32 : 56 - (p - t.low) / (t.high - t.low) * 48, day = d => { const x = new Date(d * 864e5); return `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일`; }, end = l[l.length - 1];
+    return `<h3>시세 추이</h3><div class="trend"><svg viewBox="0 0 300 64" role="img" aria-label="${day(from)}부터 ${day(end[0])}까지 최저 ${fmt(t.low)}골드, 최고 ${fmt(t.high)}골드"><polyline points="${l.map(([d, p]) => `${X(d).toFixed(1)},${Y(p).toFixed(1)}`).join(" ")}"/><circle cx="${X(end[0])}" cy="${Y(end[1]).toFixed(1)}" r="4"/></svg><p><span>${day(from)}</span><span>${day(end[0])}</span></p></div>
+      <p>최저 <b>${fmt(t.low)}</b>, 최고 <b>${fmt(t.high)}</b>${trendText(n) ? `<br>${trendText(n)}` : ""}</p>`;
+  }
+
   let matsPick = ""; // 재료 시세에서 골라 보는 묶음: main 교환 재료, sub 제작 재료
   function buildMats() {
     const { main, sub } = materialNames();
     const row = (n, i) => {
       const r = D.recipes[n];
-      return `<tr><td class="name withpic"><i class="pic">${ICONS.of(n)}</i><button type="button" class="mat" data-mat="${n}">${n}</button>${r ? `<small>${r.skill}: ${recipeText(r)}</small>` : ""}${shopText(n)}<small data-when="${n}"></small></td>
+      return `<tr><td class="name withpic"><i class="pic">${ICONS.of(n)}</i><button type="button" class="mat" data-mat="${n}">${n}</button>${r ? `<small>${r.skill}: ${recipeText(r)}</small>` : ""}${shopText(n)}<small><span data-when="${n}"></span><b class="trendnote" data-trend="${n}"></b></small></td>
         <td class="num" data-l="구매가">${num("prices", n, n + " 경매장 시세")}</td>
         <td class="num" data-l="재료 구입 제작비"><span data-craft="${n}"></span></td>
         <td class="num" data-l="성공률 (%)">${r ? num("rates", n, n + " 제작 성공률", 100) : ""}</td>
@@ -293,6 +307,7 @@
       put("data-craft", n, !D.recipes[n] ? "" : craft === null ? "미입력" : fmt(craft));
       put("data-pick", n, r.cost === null ? "" : METHOD[r.method] + " " + fmt(r.cost));
     });
+    names.main.concat(names.sub).forEach(n => put("data-trend", n, trendText(n)));
     names.main.concat(names.sub).forEach(n => put("data-when", n, S.auto[n] ? "경매장 " + new Date(S.auto[n]).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : ""));
     refreshResult(M);
     save();
@@ -526,6 +541,7 @@
       <div class="body">${r ? `<h3><span class="skill">${r.skill}</span>${r.out ? ` 한 번에 ${r.out}개` : ""}</h3><ul>${Object.entries(r.mats).map(([m, c]) => `<li>${mat(m)}<span>${fmt(c)}개${times > 1 ? `<small>총 ${fmt(c * times)}개</small>` : ""}</span></li>`).join("")}</ul>${times > 1 ? `<p class="hint">부족분 ${fmt(row.short)}개, 제작 ${fmt(times)}회 필요</p>` : ""}<div class="making"><label class="field">만든 개수<input id="makeQty" inputmode="numeric" autocomplete="off" data-int="1" value="${makeFor(r, row, n, M)}"></label><button type="button" data-made="${n}">제작 완료</button></div><p class="hint">보유 수량에 더하고, 갖고 있던 하위 재료는 빼요.</p>` : ""}
         ${from.length || !r ? `<h3>${r ? "다른 획득처" : "획득처"}</h3>${from.length ? from.map(t => `<p>${t}</p>`).join("") : `<p>확인된 획득처가 없어요.</p>`}${D.from[n] ? `<p class="hint">유저 정보를 모은 내용으로, 게임과 다를 수 있어요.</p>` : ""}` : ""}
         ${D.crops[n] ? "" : `<h3>조달 방식</h3>${modeSelect({ name: n, method: row ? row.method : C.material(D, n, M).method })}<p class="cost">${advice({ name: n, method: C.material(D, n, M).method }, M)}</p>`}
+        ${trendBox(n)}
         ${uses.length ? `<h3>사용처</h3><p>${uses.map(u => D.recipes[u] ? mat(u) : u).join(D.recipes[uses[0]] ? " " : ", ")}</p>` : ""}
         <div class="buttons more">${need ? `<button type="button" data-findmat="${n}">재료 준비에서 보기</button>` : ""}</div></div>`;
     placeCard();
@@ -913,5 +929,6 @@
     if (kind === "mat") setTimeout(() => { spot = null; openCard(name); }, 60); // 닫힌 창의 기록이 정리된 뒤에 엶
   };
   newWeek(); buildSettings(); buildGoods(); buildSell(); buildMats(); refresh(); weather(); showTab(); applyShared();
+  AUCTION.history().then(h => { past = h; refresh(); if (card.length) drawCard(); });
   if (deep.includes("/")) window.QUICK_GO(deep);
 })();

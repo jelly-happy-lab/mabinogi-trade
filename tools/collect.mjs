@@ -42,6 +42,7 @@ if (all || only) {
 } else prices = await COLLECT.run(job);
 const { stop, ...save } = prices, rec = Object.values(save.items);
 write("prices.json", save);
+write("history.json", COLLECT.history(read("history.json"), [old.items, save.items], now));
 console.log(`재료 시세 ${rec.filter(r => r.p !== null).length}종, 매물 없음 ${rec.filter(r => r.p === null).length}종, 최근 24시간 조회 ${save.calls.reduce((s, c) => s + c.n, 0)}번${stop ? ", 멈춘 이유 " + stop : ""}`);
 // 키가 틀렸을 때는 실패로 표시해서 알 수 있게 함
 if (["OPENAPI00002", "OPENAPI00005"].includes(stop)) process.exit(1);
