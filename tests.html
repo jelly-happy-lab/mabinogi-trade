@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
-<script src="js/data.js?v=27"></script><script src="js/calc.js?v=27"></script><script src="js/auction.js?v=27"></script><script src="tools/collect-core.js?v=27"></script><script src="js/icons.js?v=27"></script>
+<script src="js/data.js?v=28"></script><script src="js/calc.js?v=28"></script><script src="js/auction.js?v=28"></script><script src="tools/collect-core.js?v=28"></script><script src="js/icons.js?v=28"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -94,6 +94,7 @@ check("모든 재료에 그림이 있음", Object.keys(COLLECT.names(D, C).need)
 check("농장 작물도 그림이 있고, 경매장에서 조회하지 않음", [Object.keys(D.crops).filter(n => !ICONS.of(n)), Object.keys(D.crops).filter(n => n in COLLECT.names(D, C).need)], [[], []]);
 check("황혼의 류트 2개: 블랙베리 2, 재스민 2, 붉은 배 4, 재료비 0", [C.prep(D, [{ item: { name: "가", mats: { "탈틴 농장 황혼의 류트": 1 } }, qty: 2 }], mk({ supply: "own" }), {}).map(r => r.need), ["own", "mix"].map(supply => C.material(D, "탈틴 농장 황혼의 류트", mk({ supply })).cost)], [[2, 2, 2, 4], [0, 0]]);
 check("시즌 재료 묶음: 박스와 그 재료도 들어감", ["산딸기 크림 소스 박스", "산딸기", "탈틴 농장 고무", "종이", "뮤턴트"].map(n => C.isSeason(D, n)), [true, true, true, false, false]);
+check("교역소 메뉴 그림이 모두 있음", ["all", ...D.posts.map(x => x.id)].filter(id => !ICONS.post(id)), []);
 check("모든 교역품에 그림이 있음", D.posts.flatMap(x => C.itemsOf(D, x.id)).filter(i => !ICONS.of(i.name)).map(i => i.name), []);
 check("색상 코드 읽기", ["#FF781E", "ff781e", "0xFFFF781E", "255, 120, 30", "빨강"].map(A.readColor), [[255, 120, 30], [255, 120, 30], [255, 120, 30], [255, 120, 30], null]);
 check("비슷한 색이 더 가까움", A.colorGap([255, 120, 30], [250, 125, 35]) < 40 && A.colorGap([255, 120, 30], [30, 120, 255]) > 300, true);
