@@ -112,7 +112,7 @@ footer { padding-block: 24px 44px; color: var(--soft); font-size: 13px; }
 .field { display: grid; gap: 4px; align-content: start; font-size: 13px; color: var(--soft); }
 input:not([type=checkbox]), select { width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
 select { appearance: none; padding-right: 30px !important; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236c5a7c' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M2 4.5l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 11px center / 12px !important; text-overflow: ellipsis; }
-input:not([type=checkbox]):focus { border-color: var(--ink); }
+input:not([type=checkbox]):focus, select:focus { border-color: #b7a8c6; }
 input:disabled, select:disabled { background: var(--panel); color: var(--soft); border-color: var(--line); }
 .checks { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; }
 .checks label { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; }
@@ -128,14 +128,16 @@ button.main { flex: none; background: var(--ink); color: #fff; font-weight: 700;
 .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 /* 화면마다 있는 보조 단추는 흰 바탕에 옅은 선. 둘 중 하나를 고르는 것은 한 덩어리로 묶음 */
 #tools button, .buttons > button:not(.main):not(.text) { background: #fff; box-shadow: inset 0 0 0 1px var(--edge); }
-.segs, #tools .segs { display: inline-flex; border-radius: 11px; box-shadow: inset 0 0 0 1px var(--edge); } .segs button, #tools .segs button { min-height: 38px; padding: 5px 16px; border-radius: 11px; background: none; box-shadow: none; color: var(--soft); white-space: nowrap; } .segs button[aria-pressed=true], #tools .segs button[aria-pressed=true] { background: var(--field); color: var(--ink); font-weight: 700; }
-@media (hover: hover) { #tools button:hover, .buttons > button:not(.main):not(.text):hover, .segs button:hover { background: none; color: var(--hot); } .segs button[aria-pressed=true]:hover { background: var(--field); color: var(--ink); } }
+/* 보는 방식 고르기: 상자 없이 글자만. 고른 것은 진하고 굵게. ::after 는 굵어져도 너비가 그대로이게 자리를 잡아 둠 */
+.segs, #tools .segs { display: inline-flex; align-items: center; margin-inline: -11px; } .segs button, #tools .segs button { position: relative; display: grid; min-height: 38px; padding: 7px 11px; border-radius: 0; background: none; box-shadow: none; color: #9a8fa6; text-align: center; white-space: nowrap; } .segs button::after { content: attr(data-t); height: 0; visibility: hidden; overflow: hidden; font-weight: 800; }
+.segs button + button::before { content: ""; position: absolute; left: 0; top: 13px; width: 1px; height: 12px; background: var(--edge); } .segs button[aria-pressed=true], #tools .segs button[aria-pressed=true] { color: var(--ink); font-weight: 800; }
+@media (hover: hover) { #tools button:hover, .buttons > button:not(.main):not(.text):hover, .segs button:hover { background: none; color: var(--hot); } .segs button[aria-pressed=true]:hover { color: var(--ink); } }
 
 /* ---------- 표 ---------- */
 /* 모든 표가 같은 열 너비를 써서 숫자 칸의 위치가 같음 */
 table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
-th { padding: 7px 8px; text-align: left; font-size: 13px; font-weight: 600; color: var(--soft); }
-td { padding: 13px 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 22px; }
+th { padding: 7px 8px; text-align: left; font-size: 14px; font-weight: 600; color: var(--soft); }
+td { padding: 18px 8px 15px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 22px; }
 th:first-child, td:first-child { padding-left: 0; }
 .num { width: 130px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wide { width: 260px; } td.wide:not(.num), th.wide:not(.num) { padding-left: 28px; }
@@ -145,8 +147,10 @@ td input:not([type=checkbox]) { width: 104px; min-height: 36px; margin-block: -7
 td.num small { font-size: 12px; margin-right: -6px; }
 td small { display: block; color: var(--soft); font-size: 13px; line-height: 1.5; }
 /* 내려도 열 제목과 묶음 제목이 위에 남음 */
-thead th { position: sticky; top: var(--top, 0px); z-index: 2; height: 34px; background: #fff; border-bottom: 1px solid var(--edge); white-space: nowrap; }
-.group th { position: sticky; top: calc(var(--top, 0px) + 34px); z-index: 1; padding: 0; background: #fff; }
+thead th { position: sticky; top: var(--top, 0px); z-index: 2; height: 44px; background: #f7f6f9; white-space: nowrap; }
+/* 열 제목의 옅은 바탕을 양쪽으로 조금 넓혀서 글자가 끝에 붙지 않게 함 */
+thead th:first-child { box-shadow: -12px 0 0 #f7f6f9; } thead th:last-child { box-shadow: 12px 0 0 #f7f6f9; }
+.group th { position: sticky; top: calc(var(--top, 0px) + 44px); z-index: 1; padding: 0; background: #fff; }
 .group div { display: flex; align-items: center; justify-content: space-between; gap: 12px; justify-content: flex-start; min-height: 56px; margin-top: 16px; padding: 8px 0; border-bottom: 3px solid var(--deep, #b79ad3); }
 .group span { font-weight: 500; font-size: 13px; } .group .acts { margin-left: auto; display: flex; gap: 6px 14px; } .group .loss { font-weight: 700; }
 button:disabled { opacity: .45; cursor: default; }
@@ -158,14 +162,14 @@ button:disabled { opacity: .45; cursor: default; }
 /* 손익 계산과 안내 */
 .ledger { display: flex; flex-wrap: wrap; gap: 14px 52px; margin: 0 0 14px; } .ledger div { position: relative; } .ledger dt { font-size: 13px; color: var(--soft); } .ledger small { font-size: 12px; } .ledger dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; } .ledger .equal dd { font-weight: 800; } .ledger .loss dd { color: var(--bad); }
 .ledger .minus::before, .ledger .equal::before { content: "−"; position: absolute; left: -32px; bottom: 3px; font-size: 18px; color: #b3abbf; } .ledger .equal::before { content: "="; }
-.notes { list-style: none; margin: 0 0 6px; padding: 0; font-size: 13px; color: var(--soft); } .notes li { min-height: 26px; line-height: 26px; } .notes button.text { min-height: 24px; padding-block: 0; font-size: 13px; }
+.notes { list-style: none; margin: 0 0 6px; padding: 0; color: #5b4a6d; } .notes li { min-height: 29px; line-height: 29px; } .notes button.text { min-height: 28px; padding-block: 0; }
 
 /* 첫 화면의 기본 설정 카드 */
 #setup { display: grid; grid-template-columns: repeat(4, minmax(0, 164px)); gap: 8px; margin-top: 4px; }
 /* 아랫줄 칸의 빈 높이만큼 위 여백을 더 줘서 글자가 한가운데 보이게 함 */
 .card { display: flex; flex-direction: column; justify-content: center; min-height: 58px; padding: 9px 12px 5px; border-radius: 14px; background: #ffffff8f; text-align: left; cursor: pointer; }
-.card:last-child { background: #ffffff52; } /* 날씨는 계산과 상관없는 설정이라 더 옅게 */
-@media (hover: hover) { .card:hover { background: #ffffffc9; } } .card.off { cursor: default; } @media (hover: hover) { .card.off:hover { background: #ffffff8f; } }
+.card:last-child { background: none; } /* 날씨는 숨은 재미처럼 바탕 없이 풍경에 얹음 */
+@media (hover: hover) { .card:hover { background: #ffffffc9; } .card:last-child:hover { background: #ffffff4d; } } .card.off { cursor: default; } @media (hover: hover) { .card.off:hover { background: #ffffff8f; } }
 .card span { font-size: 12px; line-height: 16px; color: #56466a; white-space: nowrap; } .card i { font-style: normal; font-weight: 600; }
 .card b, .card select { height: 26px; min-height: 0; line-height: 26px; font-size: 15px; font-weight: 700; }
 .card b { display: flex; align-items: center; gap: 7px; } .card.off b { color: #56466a; font-weight: 500; }
@@ -187,32 +191,34 @@ button:disabled { opacity: .45; cursor: default; }
 /* ---------- 재료 준비 ---------- */
 .tick { display: inline-flex; gap: 9px; align-items: center; cursor: pointer; }
 .pic { flex: none; width: 36px; height: 36px; margin-block: -7px; } .pic:not(:empty) { padding: 1px; }
-.prep .name { position: relative; padding-left: 79px; } .prep .tick { position: absolute; left: 0; top: 13px; } .ready .pic { opacity: .5; }
-.withpic { position: relative; } td.withpic { padding-left: 46px; min-height: 36px; } td.withpic.big { padding-left: 58px; } .big .pic { width: 48px; height: 48px; } .withpic .pic { position: absolute; left: 0; top: 13px; margin: -7px 0 0; }
+.prep .name { position: relative; padding-left: 79px; } .prep .tick { position: absolute; left: 0; top: 18px; } .ready .pic { opacity: .5; }
+.withpic { position: relative; } td.withpic { padding-left: 46px; min-height: 36px; } td.withpic.big { padding-left: 58px; } .big .pic { width: 48px; height: 48px; } .withpic .pic { position: absolute; left: 0; top: 18px; margin: -7px 0 0; }
 .name .mats { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 4px 0 2px; } .mats .mat { font-size: 13px; }
 /* 재료 이름: 누르면 만드는 법이 나옴 */
 .mat { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0; background: none; font-weight: inherit; color: inherit; text-align: left; border-radius: 0; } .mat i { flex: none; width: 24px; height: 24px; } .mat b { font-weight: 700; color: var(--ink); }
 @media (hover: hover) { .mat:hover, .mat:hover b { background: none; color: var(--hot); } }
 /* 빼고 더하는 단추가 붙은 수량 */
 .step { display: inline-grid; grid-template-columns: 30px 56px 30px; margin-block: -7px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-.step button { min-height: 34px; padding: 0; border-radius: 0; background: none; color: #b3abbf; display: grid; place-items: center; } .step input:not([type=checkbox]) { width: 100% !important; min-height: 34px !important; margin: 0 !important; padding: 0 2px !important; border: 0; border-radius: 0; text-align: center !important; } .step:focus-within { border-color: var(--ink); }
+.step button { min-height: 34px; padding: 0; border-radius: 0; background: none; color: #b3abbf; display: grid; place-items: center; } .step input:not([type=checkbox]) { width: 100% !important; min-height: 34px !important; margin: 0 !important; padding: 0 2px !important; border: 0; border-radius: 0; text-align: center !important; } .step:focus-within { border-color: #b7a8c6; }
 /* 지우기 단추는 값이 있을 때만 */
 .clearable { position: relative; display: block; } .clearable button { position: absolute; right: 0; top: 0; min-height: 40px; padding: 0 12px; background: none; color: var(--soft); } .clearable input:not([type=checkbox]) { padding-right: 34px; } .clearable input:placeholder-shown + button { display: none; }
 td .clearable { display: inline-block; margin-block: -7px; } td .clearable input:not([type=checkbox]) { margin: 0; padding: 6px 10px 6px 26px; } td .clearable button, .towngrid .clearable button { right: auto; left: 0; min-height: 36px; padding: 0 8px; } .towngrid .clearable input:not([type=checkbox]) { padding: 6px 10px 6px 28px; }
 @media (hover: hover) { .clearable button:hover, .step button:hover { background: none; color: var(--hot); } }
 #tools { flex: none; display: flex; align-items: center; gap: 6px; } #tools:empty { display: none; }
+/* 내용이 짧은 화면으로 옮겨도 위에 붙은 줄이 움직이지 않게 높이를 채움 */
+[data-page] { min-height: calc(100vh - var(--top, 0px)); }
 /* 왼쪽 목록이 있는 화면 */
 @media (min-width: 701px) { .withside .num { width: 112px; } .withside .wide { width: 236px; } }
 .withside { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 32px; align-items: start; }
-.sidelist { position: sticky; top: calc(var(--top, 0px) + 20px); max-height: calc(100vh - var(--top, 0px) - 36px); margin-top: 26px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d8c8e2 transparent; } .sidelist:empty { display: none; }
-.sidelist .segs { display: flex; margin-bottom: 12px; } .sidelist .segs button { flex: 1 0 auto; padding: 5px 8px; font-size: 14px; } .unfold { display: none; } .sidelist h3 { margin: 14px 0 4px 8px; font-size: 13px; color: var(--soft); } .sidelist h3:first-child { margin-top: 0; }
+.sidelist { position: sticky; top: calc(var(--top, 0px) + 20px); max-height: calc(100vh - var(--top, 0px) - 36px); margin-top: 26px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ebeaee transparent; } .sidelist:empty { display: none; }
+.sidelist .segs { display: flex; margin: 0 0 8px -3px; } .unfold { display: none; } .sidelist h3 { margin: 14px 0 4px 8px; font-size: 13px; color: var(--soft); } .sidelist h3:first-child { margin-top: 0; }
 .items button { position: relative; display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 5px 10px 5px 8px; background: none; text-align: left; font-size: 14.500px; line-height: 1.3; } .items i { width: 30px; height: 30px; } .items i svg { width: 30px; height: 30px; border-radius: 9px; } .items small { font-size: 12.500px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .items button[aria-pressed=true] { background: var(--field); font-weight: 700; } .items span { position: relative; } .items u { position: absolute; left: 0; right: 0; bottom: -5px; height: 3px; border-radius: 2px; background: linear-gradient(var(--pick), var(--pick)) no-repeat 0 / var(--done) 100% var(--line); } .items small svg { width: 14px; height: 14px; }
 @media (hover: hover) { .items button:hover { color: var(--hot); background: none; } .items button[aria-pressed=true]:hover { background: var(--field); } }
 /* 재료 상세 */
 #card { display: none; } #card.open { display: flex; flex-direction: column; position: fixed; z-index: 5; width: 350px; max-height: calc(100vh - 24px); border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 10px 34px #35274a26; }
 #card .top { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); } #card .head { flex-wrap: nowrap; gap: 10px; justify-content: flex-start; margin: 0 0 10px; } #card .head h2 { flex: 1; font-size: 19px; } #card .pic { margin: 0; }
-#card .body { overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px 16px; scrollbar-width: thin; scrollbar-color: #d8c8e2 transparent; } #card h3 { margin: 14px 0 4px; font-size: 14px; color: var(--soft); font-weight: 600; } #card ul { list-style: none; margin: 0; padding: 0; } #card li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); } #card li:first-child { border: 0; } #card li > span { text-align: right; font-weight: 600; white-space: nowrap; } #card li small { display: block; font-weight: 400; color: var(--soft); }
+#card .body { overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px 16px; scrollbar-width: thin; scrollbar-color: #ebeaee transparent; } #card .cost { margin-top: 8px; font-size: 14px; color: var(--soft); } #card h3 { margin: 14px 0 4px; font-size: 14px; color: var(--soft); font-weight: 600; } #card ul { list-style: none; margin: 0; padding: 0; } #card li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); } #card li:first-child { border: 0; } #card li > span { text-align: right; font-weight: 600; white-space: nowrap; } #card li small { display: block; font-weight: 400; color: var(--soft); }
 .counts { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; text-align: center; } .counts > span { font-size: 12px; color: var(--soft); } .counts b { display: block; margin-top: 4px; font-size: 17px; color: var(--ink); } .counts .step { display: grid; margin: 2px 0 0; } .counts b.ok { color: var(--ok); }
 .prep select { min-height: 36px; margin-block: -7px 10px; } td small button.text { min-height: 24px; padding: 0 2px; }
 .ready td { color: var(--soft); } .ready .name > .mat { text-decoration: line-through; } .ready td[data-l="부족"] b, .ok { color: var(--ok); }
@@ -261,11 +267,11 @@ a { color: inherit; }
 .tint { display: flex; gap: 6px; } .tint input[type=color] { flex: none; width: 48px; padding: 4px; cursor: pointer; }
 .more { margin-top: 12px; }
 /* 스크롤 막대는 옅은 보라로 가늘게 */
-html, #side, #detail .body { scrollbar-color: #d8c8e2 transparent; } #side, #detail .body { scrollbar-width: thin; }
+html { scrollbar-color: #d8c8e2 transparent; } #side, #detail .body { scrollbar-color: #ebeaee transparent; } #side, #detail .body { scrollbar-width: thin; }
 
 /* 좁은 화면: 상세 검색과 상세가 아래에서 올라옴 */
 @media (max-width: 1000px) {
-  .row { flex-wrap: wrap; gap: 0 14px; } .chips { gap: 4px 10px; } #numbers { gap: 14px; font-size: 14px; } #numbers span:first-child { font-size: 15px; } .withside { display: block; } .sidelist { top: var(--top, 0px); z-index: 2; margin: 0 -24px; padding: 8px 24px 6px; max-height: none; overflow: visible; background: #fff; border-bottom: 1px solid var(--line); } .sidelist .segs { display: inline-flex; margin-bottom: 8px; } .sidelist .segs button { flex: none; padding: 5px 16px; } .sidelist h3 { display: none; } #prepSide { top: calc(var(--top, 0px) - 48px); } #sellSide { position: static; }
+  .row { flex-wrap: wrap; gap: 0 14px; } .chips { gap: 4px 10px; } #numbers { gap: 14px; font-size: 14px; } #numbers span:first-child { font-size: 15px; } .withside { display: block; } .sidelist { top: var(--top, 0px); z-index: 2; margin: 0 -24px; padding: 8px 24px 6px; max-height: none; overflow: visible; background: #fff; border-bottom: 1px solid var(--line); } .sidelist .segs { display: inline-flex; } .sidelist h3 { display: none; } #prepSide { top: calc(var(--top, 0px) - 48px); } #sellSide { position: static; }
   .items { display: flex; flex-wrap: wrap; gap: 2px 4px; } .items button { flex: none; width: auto; min-height: 40px; grid-template-columns: 26px auto auto; gap: 7px; padding: 4px 10px 4px 6px; } .items i, .items i svg { width: 26px; height: 26px; } .withside thead th, .withside .group th, .withside tr.group { position: static !important; }
   .market-area { display: block; } #sideOpen { display: block; flex: none; }
   #side { display: none; } #side.open, #detail.open { position: fixed; z-index: 5; inset: auto 0 0; max-height: 74vh; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px #43285f33; background: #fff; }
@@ -283,7 +289,7 @@ html, #side, #detail .body { scrollbar-color: #d8c8e2 transparent; } #side, #det
   #tools .picks { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #tools .buttons { flex-wrap: nowrap; } #tools { gap: 6px; padding: 7px 0; } #tools .buttons { gap: 4px; } #tools .buttons button { min-height: 36px; padding: 4px 8px; font-size: 13px; white-space: nowrap; } main table td .clearable { display: block; margin: 0; } main table td .step { margin: 0; }
   .in { padding-inline: 16px; }
   #hero { height: clamp(520px, 100vh - 110px, 640px); }
-  .row { gap: 0; } .chips { gap: 14px; padding: 6px 0 4px 4px; } .chips button { gap: 7px; min-height: 34px; font-size: 14px; } .chips svg { width: 26px; height: 26px; border-radius: 8px; } #tabs button { min-height: 40px; } #tabs { width: 100%; } #tools { width: 100%; padding: 0 0 8px; overflow-x: auto; scrollbar-width: none; } #tools button { flex: none; min-height: 34px; padding: 3px 11px; font-size: 14px; } .sidelist { margin: 0 -16px; padding: 6px 16px; } .sidelist .segs { display: flex; } .sidelist .segs button { flex: 1; padding: 5px 6px; } .items { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 74px; } .open .items { flex-wrap: wrap; overflow: visible; padding-right: 0; } .unfold { display: block; position: absolute; right: 0; bottom: 6px; min-height: 42px; padding: 0 16px 0 26px; border-radius: 0; background: linear-gradient(90deg, #fff0, #fff 22px) !important; font-size: 13px; font-weight: 600; } .open .unfold { position: static; margin: 4px auto 0; padding: 0 16px; } #sellSide { position: relative; } .ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; } .ledger dd { font-size: 17px; } .ledger .minus::before, .ledger .equal::before { display: none; } .notes li { line-height: 1.5; padding: 3px 0; }
+  .row { gap: 0; } .chips { gap: 14px; padding: 6px 0 4px 4px; } .chips button { gap: 7px; min-height: 34px; font-size: 14px; } .chips svg { width: 26px; height: 26px; border-radius: 8px; } #tabs button { min-height: 40px; } #tabs { width: 100%; } #tools { width: 100%; padding: 0 0 8px; overflow-x: auto; scrollbar-width: none; } #tools button { flex: none; min-height: 34px; padding: 3px 11px; font-size: 14px; } .sidelist { margin: 0 -16px; padding: 6px 16px; } .items { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 74px; } .open .items { flex-wrap: wrap; overflow: visible; padding-right: 0; } .unfold { display: block; position: absolute; right: 0; bottom: 6px; min-height: 42px; padding: 0 16px 0 26px; border-radius: 0; background: linear-gradient(90deg, #fff0, #fff 22px) !important; font-size: 13px; font-weight: 600; } .open .unfold { position: static; margin: 4px auto 0; padding: 0 16px; } #sellSide { position: relative; } .ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; } .ledger dd { font-size: 17px; } .ledger .minus::before, .ledger .equal::before { display: none; } .notes li { line-height: 1.5; padding: 3px 0; }
   #money { margin: 10px 0; } #setup { grid-template-columns: 1fr 1fr; gap: 6px; } .card { min-height: 52px; padding: 7px 10px 3px; }
   .land { width: 1280px; left: -560px; }
   .walker { width: 91%; right: 5%; bottom: 3%; }
@@ -304,5 +310,7 @@ html, #side, #detail .body { scrollbar-color: #d8c8e2 transparent; } #side, #det
   .market .kind { display: none; } .market .cnt { width: 60px; } .market .num:not(.cnt) { width: 112px; } .market th.num, .market td.num { padding-right: 6px; } .market.gear .num:not(.cnt) { width: 104px; } .market.gear .cnt { width: 46px; }
   .fields { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
   #numbers { gap: 12px; width: 100%; order: -1; padding-top: 7px; font-size: 14px; } #numbers span:first-child { font-size: 15px; }
-  main table.prep td.name { padding-left: 79px !important; min-height: 38px; } .prep .tick { top: 7px; }
+  main table.prep td.name { padding-left: 74px !important; min-height: 34px; } .prep .tick { top: 11px; }
+  main table.prep tr:not(.group) { grid-template-columns: 58px auto auto 1fr; gap: 4px 9px; align-items: center; padding: 12px 0; } main table.prep td.num { white-space: nowrap; } main table.prep td[data-l="필요"] { grid-column: 2; } main table.prep td[data-l="부족"] { grid-column: 3; grid-row: 2; } main table.prep td[data-l="보유"] { grid-column: 4; grid-row: 2; justify-self: end; }
+  main table.prep td[data-l]::before { display: inline; margin-right: 5px; font-size: 13px; } main table.prep td[data-l="보유"]::before, .prep td.wide, .prep .uses { display: none !important; } .step { grid-template-columns: 33px 42px 33px; } .step button { min-height: 38px; }
 }

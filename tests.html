@@ -2,8 +2,8 @@
 <html lang="ko">
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
-<body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
-<script src="js/data.js?v=31"></script><script src="js/calc.js?v=31"></script><script src="js/auction.js?v=31"></script><script src="tools/collect-core.js?v=31"></script><script src="js/icons.js?v=31"></script>
+<body><h1>계산 검사</h1><p id="total"></p><details id="all"><summary>검사 목록</summary><ol id="list"></ol></details>
+<script src="js/data.js?v=32"></script><script src="js/calc.js?v=32"></script><script src="js/auction.js?v=32"></script><script src="tools/collect-core.js?v=32"></script><script src="js/icons.js?v=32"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -14,6 +14,7 @@ function check(name, got, want) {
   li.className = pass ? "" : "bad";
   li.textContent = (pass ? "통과: " : "실패: ") + name + (pass ? "" : " / 나온 값 " + JSON.stringify(got) + " / 맞는 값 " + JSON.stringify(want));
   list.append(li);
+  if (!pass) document.getElementById("all").open = true; // 실패가 있으면 목록을 펼침
 }
 const D = DATA, C = CALC;
 const mk = o => ({ prices: {}, modes: {}, rates: {}, ...o });

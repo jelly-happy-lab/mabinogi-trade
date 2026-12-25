@@ -191,7 +191,7 @@ window.CALC = (function () {
   }
 
   /*
-    판매처 비교: 같은 짐을 마을마다 팔았을 때. lines = [{ item, qty }], priceAt(마을, 교역품) = 시세 또는 null
+    목적지 비교: 같은 짐을 마을마다 팔았을 때. lines = [{ item, qty }], priceAt(마을, 교역품) = 시세 또는 null
     시세를 모두 아는 마을을 많이 받는 순서로 앞에 두고, 일부만 아는 마을은 뒤에 둠 (모르는 것을 0으로 보고 순위를 매기지 않음)
     돌려주는 값: [{ town, ducats, gold, have 시세를 아는 종류, total 실은 종류, full }]
   */

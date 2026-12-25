@@ -21,12 +21,12 @@
     prices: {}, modes: {}, rates: {}, // 재료 시세, 사기/만들기 선택, 제작 성공률
     sell: {},  // "목적지|교역품" 별 판매 시세
     sellAt: {}, // 교역소별로 판매 시세를 마지막에 넣은 시각
-    towns: {}, // 교역소마다 따로 정한 판매처. 없으면 첫 화면의 목적지
+    towns: {}, // 교역소마다 따로 정한 목적지. 없으면 첫 화면의 목적지
     left: {},  // 이번 주 남은 교환 횟수
     qty: {},   // 실을 개수
     hand: {},  // 실을 개수를 직접 정한 교역소. 여기에 없으면 정한 순서로 저절로 채움
     have: {},  // 가진 재료 개수
-    // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주. base: 기본값을 바꾼 차례. sell: 판매처 비교에서 고른 교역품
+    // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주. base: 기본값을 바꾼 차례. sell: 목적지 비교에서 고른 교역품
     prep: { tab: "prep", scope: "load", view: "skill", pick: "", week: null, base: 2, sell: "" }
   });
   let S = defaults();
@@ -53,7 +53,7 @@
   let view = "all";
   try { view = sessionStorage.getItem(PICK); } catch (e) { /* 전체로 시작 */ }
   if (!okView(view)) view = "all";
-  const TABS = [["goods", "교역품"], ["prep", "재료 준비"], ["mats", "재료 시세"], ["sell", "판매처 비교"], ["load", "세부 설정"]];
+  const TABS = [["goods", "교역품"], ["prep", "재료 준비"], ["mats", "재료 시세"], ["sell", "목적지 비교"], ["load", "세부 설정"]];
   const okTab = t => TABS.some(x => x[0] === t);
   const inUrl = () => location.hash.slice(2); // "#/goods" 처럼. "#goods" 로 하면 브라우저가 그 칸으로 화면을 내림
   S.prep.tab = okTab(inUrl()) ? inUrl() : "goods";
@@ -87,7 +87,7 @@
   const usable = (town, i) => typedAt(town, i) !== null && (Date.now() - (S.sellAt[i.post] || 0) < 864e5 || sharedAt(town, i) === null);
   const typed = i => usable(destOf(i.post), i) ? typedAt(destOf(i.post), i) : null;
   const refOf = i => sharedAt(destOf(i.post), i) || i.ducat || null; // 함께 쓰는 시세, 없으면 참고값
-  const townPrice = (town, i) => usable(town, i) ? typedAt(town, i) : sharedAt(town, i); // 판매처 비교에는 참고값을 쓰지 않음
+  const townPrice = (town, i) => usable(town, i) ? typedAt(town, i) : sharedAt(town, i); // 목적지 비교에는 참고값을 쓰지 않음
   const priceOf = i => typed(i) !== null ? typed(i) : refOf(i);
   const guaranteeCost = id => { const own = S.guaranteePrice[id], g = D.guarantees.find(x => x.id === id); return id === "none" ? 0 : own !== undefined && own !== null ? own : S.prices[g.item] === undefined ? null : S.prices[g.item]; };
   const market = () => ({ prices: S.prices, modes: S.modes, rates: S.rates, supply: S.top.supply });
@@ -197,7 +197,7 @@
     $("goods").innerHTML = `
       <div id="messages" aria-live="polite"></div>
       ${list.length ? `<table><thead><tr><th>교역품</th><th class="num">남은 횟수</th><th class="num">판매 시세</th><th class="num">개당 재료비</th><th class="num"><span class="gainName"></span></th><th class="num">적재 수량</th></tr></thead>
-        ${chosen().map(id => { const g = list.filter(i => i.post === id).sort((a, b) => b.tier - a.tier); return `<tbody class="at-${id}"><tr class="group"><th colspan="6"><div><i class="mark">${ICONS.post(id)}</i><b>${g[0].postName}</b><span data-fit="${id}"></span><span class="acts"><button type="button" class="text" data-tosell="${id}">판매처 비교</button><button type="button" class="text" data-topost="${id}">필요한 재료</button><button type="button" class="text" data-done="${id}">교환 완료</button></span></div></th></tr>
+        ${chosen().map(id => { const g = list.filter(i => i.post === id).sort((a, b) => b.tier - a.tier); return `<tbody class="at-${id}"><tr class="group"><th colspan="6"><div><i class="mark">${ICONS.post(id)}</i><b>${g[0].postName}</b><span data-fit="${id}"></span><span class="acts"><button type="button" class="text" data-tosell="${id}">목적지 비교</button><button type="button" class="text" data-topost="${id}">필요한 재료</button><button type="button" class="text" data-done="${id}">교환 완료</button></span></div></th></tr>
         ${g.map(i => `<tr><td class="name withpic big"><i class="pic">${ICONS.of(i.name)}</i><span class="tier t${i.tier}">T${i.tier}</span>${i.name}<small class="mats">${Object.entries(i.mats).map(([m, n]) => mat(m, n)).join("")}</small><small>무게 ${i.weight}, 한 칸 ${i.stack}개</small><small data-best="${i.key}"></small></td>
           <td class="num" data-l="남은 횟수"><input inputmode="numeric" data-g="left" data-k="${i.key}" data-t="num" data-max="${i.limit}" data-int="1" aria-label="${i.name} 남은 교환 횟수" value="${leftOf(i)}"></td>
           <td class="num" data-l="판매 시세">${clearable(`<input inputmode="decimal" data-sell="${i.key}" aria-label="${i.name} 판매 시세" placeholder="${refOf(i) ? fmt(refOf(i)) : "두카트"}" value="${typed(i) === null ? "" : typed(i).toLocaleString("ko-KR")}">`)}</td>
@@ -378,7 +378,7 @@
       const how = Object.fromEntries(rows.map(r => [r.name, r.method]));
       return C.byPost(L, S.have).map(g => ({ ...g, rows: g.rows.map(r => ({ ...r, method: how[r.name] })) }));
     }
-    const groups = [], first = "탈틴 농장, 시즌 재료", last = ["상점 재료", "그 밖의 재료"];
+    const groups = [], first = "탈틴 농장", last = ["상점 재료", "그 밖의 재료"];
     rows.forEach(r => {
       const title = S.prep.view === "method" ? METHOD[r.method] : C.isSeason(D, r.name) ? first : skillOf(r.name) || last[D.shop.includes(r.name) ? 0 : 1];
       let g = groups.find(x => x.id === title);
@@ -391,8 +391,13 @@
   }
 
   // 묶음을 대표하는 그림. 교역소는 풍경, 생산 스킬은 그 스킬로 만드는 재료
-  const GROUP_ICON = { "탈틴 농장, 시즌 재료": "탈틴 농장 블랙베리", "매직 크래프트": "실리엔", "목공": "고급 나무장작", "방직": "굵은 실뭉치", "요리": "새우 조련 미끼", "제련": "은판", "제분": "밀가루", "포션 조제": "생명력 500 포션", "핀즈 크래프트": "조화의 코스모스 퍼퓸", "필기구 크래프트": "마법의 깃털펜", "합성": "빤짝이 종이", "핸디크래프트": "건초 더미", "힐웬 공학": "스핀 기어", "상점 재료": "설탕", "그 밖의 재료": "블러디 허브", "제작": "고급 옷감", "구매": "금괴", "직접 획득": "싱싱한 풀" };
+  const GROUP_ICON = { "탈틴 농장": "탈틴 농장 블랙베리", "매직 크래프트": "실리엔", "목공": "고급 나무장작", "방직": "굵은 실뭉치", "요리": "새우 조련 미끼", "제련": "은판", "제분": "밀가루", "포션 조제": "생명력 500 포션", "핀즈 크래프트": "조화의 코스모스 퍼퓸", "필기구 크래프트": "마법의 깃털펜", "합성": "빤짝이 종이", "핸디크래프트": "건초 더미", "힐웬 공학": "스핀 기어", "상점 재료": "설탕", "그 밖의 재료": "블러디 허브", "제작": "고급 옷감", "구매": "금괴", "직접 획득": "싱싱한 풀" };
   const groupIcon = id => ICONS.post(id || "all") || ICONS.of(GROUP_ICON[id] || "");
+  // 재료 하나의 조달 방식 고르기. r = { name, method }
+  function modeSelect(r) {
+    const c = D.recipes[r.name], mode = S.modes[r.name] || "";
+    return `<select data-g="modes" data-k="${r.name}" aria-label="${r.name} 조달 방법">${[["", mode ? "기본 방식" : `기본 (${METHOD[r.method]})`], ["auto", "최저가 추천"], ["buy", "구매"], ...(c ? [["craft", "제작"]] : []), ["own", METHOD.own]].map(o => `<option value="${o[0]}"${mode === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select>`;
+  }
   let prepPicks = []; // 왼쪽 목록에 보여 줄 묶음: { id, title, done, all, on }
   function drawPrep(M) {
     const week = S.prep.scope === "week";
@@ -408,12 +413,12 @@
     const el = document.activeElement, twins = (g, k) => [...$("prep").querySelectorAll("[data-k]")].filter(e => e.dataset.k === k && e.dataset.g === g);
     const at = el && el.closest("#prep") && el.dataset.k ? { g: el.dataset.g, k: el.dataset.k, v: el.value, pos: el.selectionStart, n: twins(el.dataset.g, el.dataset.k).indexOf(el) } : null;
     const again = el && el.closest("#prep") && "ready" in el.dataset, value = again && el.dataset.ready;
-    const row = r => { const c = D.recipes[r.name], mode = S.modes[r.name] || "", farm = C.isSeason(D, r.name);
-      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><i class="pic">${ICONS.of(r.name)}</i></label><button type="button" class="mat" data-mat="${r.name}">${r.name}</button>${c ? `<small class="mats">${S.prep.view === "skill" && !farm ? "" : `<span>${c.skill}</span>`}${Object.entries(c.mats).map(([m, n]) => mat(m, n)).join("")}${c.out ? `<span>${c.out}개 제작</span>` : ""}</small>` : ""}${!c && (D.from[r.name] || D.crops[r.name] || S.prep.view !== "skill") ? D.from[r.name] || D.crops[r.name] ? `<small>획득처: ${D.crops[r.name] || D.from[r.name][0]}</small>` : shopText(r.name) : ""}<small>사용처: ${names3(r.uses)}</small></td>
+    const row = r => { const c = D.recipes[r.name], farm = C.isSeason(D, r.name);
+      return `<tr class="${r.short <= 0 ? "ready" : ""}"><td class="name"><label class="tick"><input type="checkbox" data-ready="${r.name}" data-need="${r.upto}" data-before="${r.before}"${r.short <= 0 ? " checked" : ""}><i class="pic">${ICONS.of(r.name)}</i></label><button type="button" class="mat" data-mat="${r.name}">${r.name}</button>${c ? `<small class="mats">${S.prep.view === "skill" && !farm ? "" : `<span>${c.skill}</span>`}${Object.entries(c.mats).map(([m, n]) => mat(m, n)).join("")}${c.out ? `<span>${c.out}개 제작</span>` : ""}</small>` : ""}${!c && (D.from[r.name] || D.crops[r.name] || S.prep.view !== "skill") ? D.from[r.name] || D.crops[r.name] ? `<small>획득처: ${D.crops[r.name] || D.from[r.name][0]}</small>` : shopText(r.name) : ""}<small class="uses">사용처: ${names3(r.uses)}</small></td>
         <td class="num" data-l="필요"><span>${fmt(r.need)}</span></td>
         <td class="num" data-l="보유">${stepper(r.name)}</td>
         <td class="num" data-l="부족"><b>${r.short > 0 ? fmt(r.short) : "완료"}</b></td>
-        <td class="wide" data-l="조달"><select data-g="modes" data-k="${r.name}" aria-label="${r.name} 조달 방법">${[["", mode ? "기본 방식" : `기본 (${METHOD[r.method]})`], ["auto", "최저가 추천"], ["buy", "구매"], ...(c ? [["craft", "제작"]] : []), ["own", METHOD.own]].map(o => `<option value="${o[0]}"${mode === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select><small>${advice(r, M)}</small></td></tr>`; };
+        <td class="wide" data-l="조달">${modeSelect(r)}<small>${advice(r, M)}</small></td></tr>`; };
     prepPicks = rows.length ? [{ id: "", title: "전체", rows: sets.flatMap(g => g.rows) }, ...sets].map(g => ({ id: g.id, title: g.title, done: done(g.rows), all: g.rows.length, on: (shown === sets ? "" : S.prep.pick) === g.id })) : [];
     $("prep").innerHTML = `
       ${rows.length ? `
@@ -433,9 +438,12 @@
   // 내용이 바뀐 때만 다시 그리고, 스크롤한 자리와 누르던 단추를 그대로 둠
   function fillBox(box, html) {
     if (box.dataset.html === html) return;
-    const left = box.scrollLeft, top = box.scrollTop, el = box.contains(document.activeElement) && document.activeElement;
+    const inner = box.querySelector(".items"), left = inner ? inner.scrollLeft : 0, top = box.scrollTop, el = box.contains(document.activeElement) && document.activeElement;
     box.dataset.html = html; box.innerHTML = html;
-    box.scrollLeft = left; box.scrollTop = top;
+    box.scrollTop = top;
+    const items = box.querySelector(".items"), on = items && items.querySelector("[aria-pressed=true]");
+    // 휴대폰에서 옆으로 미는 목록: 새로 고른 것이 보이는 자리로, 아니면 밀어 둔 그대로
+    if (items) { items.scrollLeft = on && box.dataset.on !== on.textContent.replace(/[\d/]+$/, "") ? on.offsetLeft - 8 : left; box.dataset.on = on ? on.textContent.replace(/[\d/]+$/, "") : ""; }
     if (el) { const same = [...box.querySelectorAll("button")].find(b => JSON.stringify({ ...b.dataset }) === JSON.stringify({ ...el.dataset })); if (same) same.focus({ preventScroll: true }); }
   }
   // 왼쪽 목록의 한 칸. 시작한 것만 진행 막대가 보이고, 다 하면 체크로 바뀜
@@ -443,7 +451,7 @@
   const sideItem = (attr, id, on, pic, title, n, of) => `<button type="button" data-${attr}="${id}" aria-pressed="${on}"><i>${pic}</i><span>${title}${n && n < of ? `<u style="--done:${(n / of * 100).toFixed(1)}%"></u>` : ""}</span><small${n === of ? ` class="ok" aria-label="완료"` : ""}>${n === of ? tick : `${n}/${of}`}</small></button>`;
   // 휴대폰에서 옆으로 미는 목록을 한꺼번에 펼쳐 봄
   const sideList = (box, html) => `<div class="items">${html}</div><button type="button" class="unfold" data-act="unfold">${box.classList.contains("open") ? "접기" : "펼치기"}</button>`;
-  const segs = (attr, label, list, now) => `<div class="segs" role="group" aria-label="${label}">${list.map(([id, t]) => `<button type="button" data-${attr}="${id}" aria-pressed="${now === id}">${t}</button>`).join("")}</div>`;
+  const segs = (attr, label, list, now) => `<div class="segs" role="group" aria-label="${label}">${list.map(([id, t]) => `<button type="button" data-${attr}="${id}" data-t="${t}" aria-pressed="${now === id}">${t}</button>`).join("")}</div>`;
   function drawTools() {
     const acts = list => list.map(([id, t]) => `<button type="button" data-act="${id}">${t}</button>`).join("");
     fillBox($("tools"), !chosen().length ? "" : {
@@ -482,20 +490,21 @@
     if (!n) { box.innerHTML = ""; return; }
     const r = D.recipes[n], M = market(), rows = C.prep(D, lines(), M, S.have), row = rows.find(x => x.name === n), need = row ? row.need : 0, from = [D.crops[n], ...(D.from[n] || []), D.shop.includes(n) && !D.from[n] && "상점에서 구매 가능"].filter(Boolean);
     const times = r && need ? Math.ceil(Math.max(0, row.short) / (r.out || 1)) : 0; // 모자란 만큼 만드는 횟수
-    const el = document.activeElement, typing = el && box.contains(el) && el.dataset.g === "have" ? [el.value, el.selectionStart] : null;
+    const el = document.activeElement, typing = el && box.contains(el) && el.dataset.g === "have" ? [el.value, el.selectionStart] : null, choosing = el && box.contains(el) && el.dataset.g === "modes";
     const uses = row ? row.uses : D.posts.flatMap(p => C.itemsOf(D, p.id)).filter(i => i.mats[n]).map(i => i.name).concat(Object.keys(D.recipes).filter(k => D.recipes[k].mats[n] && !k.startsWith("탈틴 농장")));
     box.innerHTML = `<div class="top"><div class="head">${card.length > 1 ? `<button type="button" class="text" data-act="cardback" aria-label="이전 재료">${back}</button>` : ""}<i class="pic">${ICONS.of(n)}</i><h2>${n}</h2><button type="button" class="text" data-act="cardclose" aria-label="닫기">${cross}</button></div>
         <div class="counts"><span>필요<b>${fmt(need)}</b></span><span>보유${stepper(n)}</span><span>부족<b class="${need && row.short <= 0 ? "ok" : ""}">${!need ? 0 : row.short > 0 ? fmt(row.short) : "완료"}</b></span></div></div>
       <div class="body">${r ? `<h3>${r.skill}${r.out ? `, 한 번에 ${r.out}개` : ""}</h3><ul>${Object.entries(r.mats).map(([m, c]) => `<li>${mat(m)}<span>${fmt(c)}개${times > 1 ? `<small>총 ${fmt(c * times)}개</small>` : ""}</span></li>`).join("")}</ul>${times > 1 ? `<p class="hint">부족분 ${fmt(row.short)}개, 제작 ${fmt(times)}회 필요</p>` : ""}` : ""}
         ${from.length || !r ? `<h3>${r ? "다른 획득처" : "획득처"}</h3>${from.length ? from.map(t => `<p>${t}</p>`).join("") : `<p>확인된 획득처가 없어요.</p>`}${D.from[n] ? `<p class="hint">유저 정보를 모은 내용으로, 게임과 다를 수 있어요.</p>` : ""}` : ""}
-        ${D.crops[n] ? "" : `<h3>비용</h3><p>${advice({ name: n, method: C.material(D, n, M).method }, M)}</p>`}
+        ${D.crops[n] ? "" : `<h3>조달 방식</h3>${modeSelect({ name: n, method: row ? row.method : C.material(D, n, M).method })}<p class="cost">${advice({ name: n, method: C.material(D, n, M).method }, M)}</p>`}
         ${uses.length ? `<h3>사용처</h3><p>${uses.map(u => D.recipes[u] ? mat(u) : u).join(D.recipes[uses[0]] ? " " : ", ")}</p>` : ""}
         <div class="buttons more">${need ? `<button type="button" data-findmat="${n}">재료 준비에서 보기</button>` : ""}</div></div>`;
     placeCard();
+    if (choosing) { const now = box.querySelector("[data-g=modes]"); if (now) now.focus({ preventScroll: true }); }
     if (typing) { const now = box.querySelector("[data-g=have]"); now.focus({ preventScroll: true }); now.value = typing[0]; now.setSelectionRange(typing[1], typing[1]); }
   }
 
-  // ---------- 판매처 비교 ----------
+  // ---------- 목적지 비교 ----------
   const sellItems = () => chosen().flatMap(id => C.itemsOf(D, id).sort((a, b) => b.tier - a.tier));
   const nowItem = () => { const list = sellItems(); return list.find(i => i.key === S.prep.sell) || list[0]; };
   const filledTowns = i => D.towns.filter(t => typedAt(t, i) !== null).length;
@@ -526,7 +535,7 @@
       if (!some.length) return head + `<p class="hint">적재한 교역품 ${best.total}종의 마을별 시세를 입력하면 순위가 표시돼요.</p>`;
       const lack = L.filter(l => l.qty > 0 && !D.towns.some(t => townPrice(t, l.item) !== null)).map(l => l.item.name);
       return head + (full.length ? `<p class="best"><b>${best.town}</b> 판매 시 <b>${fmt(best.ducats)}두카트</b>, 골드 ${fmt(best.gold)}${full.length > 1 ? `. 2위 ${full[1].town}보다 ${fmt(best.ducats - full[1].ducats)}두카트 높아요.` : ""}</p>` : `<p class="hint">시세를 더 입력하면 순위가 표시돼요${lack.length ? ". 미입력: " + names3(lack) : ""}</p>`)
-        + `<ol class="rank">${some.map(r => `<li class="${r.town === here ? "on" : ""}${r.full ? "" : " part"}"><b>${r.town}</b><span class="bar"><i style="width:${r.full ? Math.max(4, r.ducats / best.ducats * 100).toFixed(1) : 0}%"></i></span><span class="sum">${r.full ? fmt(r.ducats) : `${r.have} / ${r.total}종 입력`}</span>${r.town === here ? `<em>판매처</em>` : r.full ? `<button type="button" class="text" data-settown="${id}|${r.town}">판매처로 지정</button>` : "<em></em>"}</li>`).join("")}</ol>`;
+        + `<ol class="rank">${some.map(r => `<li class="${r.town === here ? "on" : ""}${r.full ? "" : " part"}"><b>${r.town}</b><span class="bar"><i style="width:${r.full ? Math.max(4, r.ducats / best.ducats * 100).toFixed(1) : 0}%"></i></span><span class="sum">${r.full ? fmt(r.ducats) : `${r.have} / ${r.total}종 입력`}</span>${r.town === here ? `<em>목적지</em>` : r.full ? `<button type="button" class="text" data-settown="${id}|${r.town}">목적지로 지정</button>` : "<em></em>"}</li>`).join("")}</ol>`;
     }).join("");
   }
   // 여러 칸을 한꺼번에 넣음
@@ -537,12 +546,24 @@
   }
 
   // ---------- 화면 전환 ----------
+  /*
+    화면마다 보던 자리를 기억함. 목록을 내려 보던 중이면 옮겨 간 화면도 전에 보던 자리에서 시작하고, 처음 보는 화면은 목록 맨 위에서 시작
+    풍경이 보이는 맨 위에서 눌렀을 때는 풍경을 조금 남기고 내려서 화면이 크게 튀지 않게 함
+  */
+  const spots = {};
+  let shown = "";
+  const heroEnd = () => $("hero").offsetHeight + 1;
+  function settle() {
+    const now = S.prep.tab + view;
+    if (shown !== now) { spots[shown] = lastY; shown = now; }
+    scrollTo(0, lastY < heroEnd() - 1 ? Math.max(lastY, heroEnd() - 110) : Math.max(heroEnd(), spots[now] || 0));
+  }
   function showTab(move) {
     $("tabs").innerHTML = TABS.map(([id, t]) => `<button type="button" data-tab="${id}" aria-pressed="${S.prep.tab === id}">${t}</button>`).join("");
     document.querySelectorAll("[data-page]").forEach(e => { e.hidden = e.dataset.page !== S.prep.tab; });
     const on = $("tabs").querySelector("[aria-pressed=true]"); $("tabs").scrollLeft = on.offsetLeft - 60;
     drawTools();
-    if (move) toTop();
+    if (move) settle(); else shown = S.prep.tab + view;
     visit();
   }
   // 화면이나 교역소를 바꿀 때마다 방문 기록을 남겨서, 뒤로 가기를 누르면 바로 전에 보던 화면으로 돌아감
@@ -569,7 +590,7 @@
     if (s.y !== undefined) scrollTo(0, s.y); else toTop();
   });
   // 위에 붙은 줄 바로 아래에서 목록이 시작되게 함
-  const toTop = () => scrollTo(0, $("hero").offsetHeight + 1);
+  const toTop = () => scrollTo(0, heroEnd());
 
   function notice() {
     const msgs = [];
@@ -670,7 +691,7 @@
       return;
     }
     if ("matspick" in d) { matsPick = d.matspick; buildMats(); refresh(); toTop(); }
-    if (d.post) { look(d.post); visit(); if (scrollY > $("hero").offsetHeight) toTop(); }
+    if (d.post) { look(d.post); if (lastY >= heroEnd() - 1) settle(); else shown = S.prep.tab + view; visit(); }
     if ("tosell" in d) { S.prep.sell = (sellItems().find(i => i.post === d.tosell) || nowItem() || {}).key || ""; S.prep.tab = "sell"; buildSell(); showTab(true); save(); }
     if (d.sellitem) { S.prep.sell = d.sellitem; buildSell(); save(); const f = document.querySelector("[data-sellat]"); if (f && matchMedia("(min-width: 701px)").matches) f.focus({ preventScroll: true }); }
     if (d.settown) { const [post, town] = d.settown.split("|"); S.towns[post] = town; buildGoods(); refresh(); }
