@@ -98,15 +98,17 @@
   function drawParty() {
     const box = $("party"); box.hidden = !party();
     if (box.hidden) return;
-    const R = D.partyRoute, used = new Set(), legs = R.slice(1).map((to, i) => {
+    const tour = R => { const used = new Set(), legs = R.slice(1).map((to, i) => {
       const list = D.party.filter(g => g.from === R[i] && !used.has(g.name)).map(g => { const c = calc(g, S.car); return { g, qty: c.qty, profit: c.towns.find(x => x.town === to).profit }; }).sort((a, b) => b.profit - a.profit);
-      if (list[0]) used.add(list[0].g.name);
+      used.add(list[0].g.name);
       return { from: R[i], to, list };
-    }), sum = legs.reduce((n, l) => n + (l.list[0] ? l.list[0].profit : 0), 0);
+    }); return { R, legs, sum: legs.reduce((n, l) => n + l.list[0].profit, 0) }; };
+    const R = D.partyRoute, { legs, sum } = tour(R), best = C.routes(R, () => ({ total: 0, min: 1 })).all.map(r => tour(r.stops)).sort((a, b) => b.sum - a.sum)[0];
     box.innerHTML = `<h2>친구들과 도는 길</h2><p class="hint">${R.join(", ")}. 출발할 때마다 다음 마을을 목적지로 정한 값이에요.</p>
       <p class="best">1인 <b>${fmt(sum)}두카트</b></p>
-      <ol class="legs">${legs.map(l => `<li><b>${l.from}에서 ${l.to}</b><span>${l.list[0] ? `${l.list[0].g.name} <b>${fmt(l.list[0].qty)}개</b><br><small>다음: ${l.list.slice(1, 3).map(x => `${x.g.name} ${fmt(x.profit)}`).join(", ")}</small>` : "물품 시세가 아직 없어요"}</span><em>${l.list[0] ? fmt(l.list[0].profit) : ""}</em></li>`).join("")}</ol>
-      <p class="hint">켈라 물품은 시세가 없어서 합계에 들어 있지 않아요. 상단에서 처음 판 사람의 시세가 저장되니, 먼저 도착한 사람이 물품을 하나씩 팔면 모두 그 값에 팔 수 있어요.</p>`;
+      <ol class="legs">${legs.map(l => `<li><b>${l.from}에서 ${l.to}</b><span>${l.list[0].g.name} <b>${fmt(l.list[0].qty)}개</b><br><small>다음: ${l.list.slice(1, 3).map(x => `${x.g.name} ${fmt(x.profit)}`).join(", ")}</small></span><em>${fmt(l.list[0].profit)}</em></li>`).join("")}</ol>
+      <p class="better">${best.sum - sum < 1 ? "같은 마을을 도는 순서 중 차익이 가장 커요." : `같은 마을을 <b>${best.R.join(", ")}</b> 순서로 돌면 ${fmt(best.sum - sum)}두카트 더 벌어요. 이동 시간은 비교하지 않았어요.`}</p>
+      <p class="hint">상단에서 처음 판 사람의 시세가 저장되니, 먼저 도착한 사람이 물품을 하나씩 팔면 모두 그 값에 팔 수 있어요.</p>`;
   }
 
   // 목록 전체의 시세가 있는 마을에서만: 여러 가지를 섞을 때와 아래부터 채울 때를 견줌
