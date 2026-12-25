@@ -89,7 +89,7 @@ window.AUCTION = (function () {
     const enchants = new Set(opts.filter(o => o.enchant).map(o => squash(o.enchant)));
     return { updated: Math.max(...g.cats.map(c => c.t)), missing: g.cats.filter(c => !c.t).map(c => c.name), enchants, rows: g.rows.map(([n, c, min, count, list, tint]) => {
       const l = list.map(o => opts[o]), of = sub => (l.find(o => o.enchant && o.sub === sub) || {}).enchant || "", pre = of("접두"), suf = of("접미"), reforge = l.filter(o => o.reforge).map(o => o.reforge), name = g.names[n], cat = g.cats[c].name;
-      return { name, cat, group: groupOf(cat), min, n: count, opts: l, pre, suf, preKey: squash(pre), sufKey: squash(suf), reforge, extra: l.filter(o => o.extra).map(o => o.extra), key: squash([pre, suf, name, ...reforge.map(r => r.name)].join(" ")), tints: (tint.match(/.{6}/g) || []).map(t => "#" + t) };
+      return { name, plain: !l.length, cat, group: groupOf(cat), min, n: count, opts: l, pre, suf, preKey: squash(pre), sufKey: squash(suf), reforge, extra: l.filter(o => o.extra).map(o => o.extra), key: squash([pre, suf, name, ...reforge.map(r => r.name)].join(" ")), tints: (tint.match(/.{6}/g) || []).map(t => "#" + t) };
     }) };
   }
   // 찾는 세공이 서로 다른 줄에 모두 있는지. want = [{ name, level 이상 }]

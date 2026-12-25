@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><ol id="list"></ol>
-<script src="js/data.js?v=26"></script><script src="js/calc.js?v=26"></script><script src="js/auction.js?v=26"></script><script src="tools/collect-core.js?v=26"></script><script src="js/icons.js?v=26"></script>
+<script src="js/data.js?v=27"></script><script src="js/calc.js?v=27"></script><script src="js/auction.js?v=27"></script><script src="tools/collect-core.js?v=27"></script><script src="js/icons.js?v=27"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -91,6 +91,9 @@ check("최대 이익: 6티어는 재료가 비싸도 먼저 싣고, 재료비 30
 check("최대 이익: 시세를 모두 모르면 상위 티어부터", [fl({}).qty, fl({}).tier], [{ s: 2, a: 5 }, true]);
 check("6티어 재료는 직접 제작이 기본, 구매로 바꾸면 구매가", [C.material(D, "탈틴 농장 강화 섬유", mk({ prices: { "탈틴 농장 강화 섬유": 500 } })).cost, C.material(D, "탈틴 농장 강화 섬유", mk({ prices: { "탈틴 농장 강화 섬유": 500 }, modes: { "탈틴 농장 강화 섬유": "buy" } })).cost, C.material(D, "적철판", mk({ prices: { "적철판": 9e5, "적철괴": 7e4 } })).method], [0, 500, "craft"]);
 check("모든 재료에 그림이 있음", Object.keys(COLLECT.names(D, C).need).filter(n => !COLLECT.names(D, C).extra.has(n) && !ICONS.of(n)), []);
+check("농장 작물도 그림이 있고, 경매장에서 조회하지 않음", [Object.keys(D.crops).filter(n => !ICONS.of(n)), Object.keys(D.crops).filter(n => n in COLLECT.names(D, C).need)], [[], []]);
+check("황혼의 류트 2개: 블랙베리 2, 재스민 2, 붉은 배 4, 재료비 0", [C.prep(D, [{ item: { name: "가", mats: { "탈틴 농장 황혼의 류트": 1 } }, qty: 2 }], mk({ supply: "own" }), {}).map(r => r.need), ["own", "mix"].map(supply => C.material(D, "탈틴 농장 황혼의 류트", mk({ supply })).cost)], [[2, 2, 2, 4], [0, 0]]);
+check("시즌 재료 묶음: 박스와 그 재료도 들어감", ["산딸기 크림 소스 박스", "산딸기", "탈틴 농장 고무", "종이", "뮤턴트"].map(n => C.isSeason(D, n)), [true, true, true, false, false]);
 check("모든 교역품에 그림이 있음", D.posts.flatMap(x => C.itemsOf(D, x.id)).filter(i => !ICONS.of(i.name)).map(i => i.name), []);
 check("색상 코드 읽기", ["#FF781E", "ff781e", "0xFFFF781E", "255, 120, 30", "빨강"].map(A.readColor), [[255, 120, 30], [255, 120, 30], [255, 120, 30], [255, 120, 30], null]);
 check("비슷한 색이 더 가까움", A.colorGap([255, 120, 30], [250, 125, 35]) < 40 && A.colorGap([255, 120, 30], [30, 120, 255]) > 300, true);
@@ -146,13 +149,13 @@ check("매물이 없으면 모름", C.buyPrice([], 3), null);
   const arms = async q => ({ items: q.auction_item_category === "검" ? [sword(900, ...same, opt("내구력", null, "10")), sword(700, ...same, opt("내구력", null, "3"), opt("아이템 색상", "파트 A", "255,120,30")), sword(100, opt("세공 옵션", "1", "크리티컬(3레벨:9 증가)")), sword(5, opt("내구력", null, "10"))] : [], next: null });
   const eq = await COLLECT.scan({ D, C, old: one, market: sc.market, gear: null, now, list: arms, only: ["검"] });
   const lines = e => e.rows.map(r => [e.names[r[0]], r[2], r[3], r[4].map(o => e.opts[o]), r[5]]);
-  check("장비 옵션: 옵션이 같은 장비는 묶고, 옵션 없는 장비는 뺌", lines(eq.gear), [["롱 소드", 700, 2, ["세공 옵션|1|최대 공격력(15레벨:30 증가)|", "인챈트|접두|날카로운 (랭크 E)|"], "ff781e"], ["롱 소드", 100, 1, ["세공 옵션|1|크리티컬(3레벨:9 증가)|"], ""]]);
+  check("장비 옵션: 옵션이 같은 장비는 묶고, 옵션 없는 장비는 이름별로 한 줄", lines(eq.gear), [["롱 소드", 700, 2, ["세공 옵션|1|최대 공격력(15레벨:30 증가)|", "인챈트|접두|날카로운 (랭크 E)|"], "ff781e"], ["롱 소드", 100, 1, ["세공 옵션|1|크리티컬(3레벨:9 증가)|"], ""], ["롱 소드", 5, 1, [], ""]]);
   check("일부 분류만 받으면 나머지 목록과 재료 시세는 그대로", [eq.prices.calls.slice(-1)[0].n, eq.prices.items["은판"].p, eq.market.items.some(r => r[0] === "은판"), eq.market.pages], [1, 100, true, sc.market.pages]);
   const eq2 = await COLLECT.scan({ D, C, old: {}, market: eq.market, gear: eq.gear, now: now + H, list: async () => { throw Object.assign(new Error(), { code: "NETWORK" }); } });
   check("장비 옵션도 끊기면 지난 자료를 씀", lines(eq2.gear), lines(eq.gear));
   const dyeList = async q => ({ items: q.auction_item_category === "염색 앰플" ? [["255,120,30", 500], ["255,120,30", 300], ["", 100]].map(([v, p]) => mk1("염색 앰플", p, 1, { item_option: v ? [{ option_type: "아이템 색상", option_value: v }] : [{ option_type: "설명", option_value: "무작위" }] })) : [], next: null });
   const dy = await COLLECT.scan({ D, C, old: {}, market: sc.market, gear: eq.gear, dye: null, now, list: dyeList, only: ["염색 앰플"] });
-  check("염색 색상: 같은 색을 묶어 최저가, 색이 없으면 예시만", [dy.dye.rows, dy.dye.other, lines(dy.gear).length], [[[0, "ff781e", 300, 2]], ["설명 무작위"], 2]);
+  check("염색 색상: 같은 색을 묶어 최저가, 색이 없으면 예시만", [dy.dye.rows, dy.dye.other, lines(dy.gear).length], [[[0, "ff781e", 300, 2]], ["설명 무작위"], 3]);
   check("횟수가 모자라면 전체를 받지 않음", [COLLECT.canScan({ calls: [{ t: now, n: 700 }] }, { pages: 320 }, now), COLLECT.canScan({ calls: [] }, { pages: 320 }, now)], [false, true]);
   // 하루 네 번 (재료, 전체, 전체, 재료)을 사흘 돌려 봄. 전체는 325번 드는 것으로 봄
   let st = {}, most = 0, scans = 0;

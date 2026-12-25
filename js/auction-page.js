@@ -13,7 +13,7 @@
   // 밖에서 받은 글자는 화면에 넣기 전에 꼭 거침
   const esc = t => String(t === null || t === undefined ? "" : t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const icon = d => `<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const cross = icon("M2 2l8 8M10 2l-8 8"), up = icon("M6 10.500v-9M2.500 5L6 1.500 9.500 5"), down = icon("M6 1.500v9M2.500 7L6 10.500 9.500 7");
+  const cross = icon("M2 2l8 8M10 2l-8 8"), up = icon("M6 10.500v-9M2.500 5L6 1.500 9.500 5"), down = icon("M6 1.500v9M2.500 7L6 10.500 9.500 7"), back = icon("M7.500 2L3.500 6l4 4");
   const when = t => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   const number = id => { const t = $(id).value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : null; };
   // 큰 금액을 읽기 쉽게: 175,000,000 -> 1억 7,500만
@@ -29,10 +29,11 @@
   const TABS = [["item", "아이템"], ["gear", "장비 매물"], ["dye", "염색 색상"]];
   const SORTS = { item: ["n", -1], gear: ["min", 1], dye: ["min", 1] };
   let tab = "item", group = "", sort = SORTS.item, picked = null, more = FIRST, rows = [], ready = false;
+  let only = ""; // 아이템 하나를 골라 그 매물만 볼 때의 이름
   let auto = true; // 검색어에 맞춰 보기를 저절로 고를지. 직접 고르면 검색어를 바꿀 때까지 그대로 둠
 
-  $("reforge").innerHTML = [1, 2, 3].map(n => `<div class="pair"><input id="r${n}" autocomplete="off" aria-label="세공 ${n} 이름" placeholder="${["최대 공격력", "크리티컬 대미지", "스매시 대미지"][n - 1]}"><input id="l${n}" inputmode="numeric" autocomplete="off" aria-label="세공 ${n} 레벨 이상" placeholder="레벨"></div>`).join("");
-  $("searchForm").querySelector("[data-clear]").innerHTML = cross;
+  $("reforge").innerHTML = [1, 2, 3].map(n => `<div class="pair"><span class="clearable"><input id="r${n}" autocomplete="off" aria-label="세공 ${n} 이름" placeholder="${["최대 공격력", "크리티컬 대미지", "스매시 대미지"][n - 1]}"><button type="button" data-clear tabindex="-1" aria-label="지우기"></button></span><input id="l${n}" inputmode="numeric" autocomplete="off" aria-label="세공 ${n} 레벨 이상" placeholder="레벨"></div>`).join("");
+  document.querySelectorAll("[data-clear]").forEach(b => { b.innerHTML = cross; });
   const GEAR_FIELDS = ["pre", "suf", "r1", "l1", "r2", "l2", "r3", "l3", "etc"], FIELDS = ["cat", "top", "tint", "near", ...GEAR_FIELDS];
 
   // ---------- 찾기 ----------
@@ -50,7 +51,9 @@
     }
     const pre = A.squash($("pre").value), suf = A.squash($("suf").value), etc = $("etc").value.trim().split(/\s+/).map(A.squash).filter(Boolean);
     const want = [1, 2, 3].map(n => ({ name: A.squash($("r" + n).value), level: number("l" + n) || 0 })).filter(r => r.name || r.level);
-    return d.rows.filter(i => hit(i.key) && inCat(i) && cheap(i) && (!pre || i.preKey.includes(pre)) && (!suf || i.sufKey.includes(suf))
+    // 옵션 없는 장비(plain)는 아이템 하나를 골라 볼 때만
+    const base = only ? i => i.name === only : i => !i.plain && hit(i.key) && inCat(i);
+    return d.rows.filter(i => base(i) && cheap(i) && (!pre || i.preKey.includes(pre)) && (!suf || i.sufKey.includes(suf))
       && A.reforged(i.reforge, want) && (!etc.length || i.opts.some(o => { const k = A.squash(o.text); return etc.every(w => k.includes(w)); })));
   }
   function order(list) {
@@ -63,7 +66,7 @@
   // ---------- 그리기 ----------
   function drawCats() {
     const d = data[tab === "gear" ? "gear" : "item"], now = $("cat").value;
-    $("groups").hidden = tab === "dye" || !d;
+    $("groups").hidden = tab === "dye" || !d || !!only;
     if (!d) return;
     const cats = [...new Set(d.rows.map(i => i.cat))], groups = new Set(cats.map(A.groupOf));
     if (group && !groups.has(group)) group = "";
@@ -72,38 +75,40 @@
     $("cat").innerHTML = `<option value="">${group || "전체"}</option>` + cats.filter(c => !group || A.groupOf(c) === group).sort((a, b) => a.localeCompare(b, "ko")).map(c => `<option value="${esc(c)}"${c === now ? " selected" : ""}>${esc(c)}</option>`).join("");
   }
   const head = (key, text, cls) => `<th class="${cls || ""}"${sort[0] === key ? ` aria-sort="${sort[1] > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-sort="${key}">${text}${sort[0] === key ? (sort[1] > 0 ? up : down) : ""}</button></th>`;
-  const line = i => [...i.reforge.map(r => `${r.name} ${r.level}`), ...i.extra].map(t => `<span>${esc(t)}</span>`).join("");
+  const stat = i => only ? i.opts.filter(o => ["공격", "마법 공격력", "크리티컬", "밸런스", "방어력", "보호"].includes(o.type)).map(o => `${o.type} ${o.value}`) : []; // 이름이 같은 매물끼리 견줄 때
+  const line = i => [...i.reforge.map(r => `${r.name} ${r.level}`), ...i.extra, ...stat(i)].map(t => `<span>${esc(t)}</span>`).join("");
   const title = i => i.pre || i.suf ? `<em>${esc([i.pre, i.suf].filter(Boolean).join(" "))}</em> ${esc(i.name)}` : esc(i.name);
-  const row = (i, n) => `<tr data-item="${n}"${i === picked ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === picked}">${i.hex ? `<i class="chip large" style="background:${i.hex}"></i>` : ""}${tab === "gear" ? title(i) : esc(i.name)}</button>${tab === "gear" ? `<small class="opts">${line(i)}</small>` : tab === "dye" ? `<small>${i.hex.toUpperCase()}, ${i.rgb.join(", ")}</small>` : ""}</td>
-    ${tab === "dye" ? "" : `<td class="kind">${esc(i.cat)}</td>`}<td class="num"><b>${fmt(i.min)}</b></td>${tab === "gear" ? "" : `<td class="num cnt">${fmt(i.n)}</td>`}</tr>`;
+  const row = (i, n) => `<tr data-item="${n}"${i === picked ? ` class="on"` : ""}><td><button type="button" class="pickrow" aria-pressed="${i === picked}">${i.hex ? `<i class="chip large" style="background:${i.hex}"></i>` : ""}${tab === "gear" ? title(i) : esc(i.name)}</button>${tab === "gear" ? `<small class="opts">${i.plain ? "<span>인챈트, 세공 없음</span>" : line(i)}${i.n > 1 && !only ? `<span>매물 ${fmt(i.n)}건</span>` : ""}</small>` : tab === "dye" ? `<small>${i.hex.toUpperCase()}, ${i.rgb.join(", ")}</small>` : ""}</td>
+    ${tab === "dye" || only ? "" : `<td class="kind">${esc(i.cat)}</td>`}<td class="num"><b>${fmt(i.min)}</b></td>${tab === "gear" && !only ? "" : `<td class="num cnt">${fmt(i.n)}</td>`}</tr>`;
 
   function draw() {
     const q = $("word").value.trim(), filled = GEAR_FIELDS.some(f => $(f).value.trim());
-    $("searchForm").querySelector("[data-clear]").hidden = !q;
     const found = { item: find("item"), gear: find("gear"), dye: find("dye") };
-    if (tab !== "dye") {
+    if (tab !== "dye" && !only) {
       // 인챈트나 세공을 적었거나, 검색어가 인챈트 이름이면 장비 매물을 보여 줌
       if (data.gear && filled && tab === "item") setTab("gear");
       else if (auto && data.gear) { const to = q && !filled && ((!found.item.length && found.gear.length) || data.gear.enchants.has(A.squash(q))) ? "gear" : filled ? "gear" : "item"; if (to !== tab) setTab(to); }
     }
     drawCats();
     rows = order(find(tab));
-    if (picked && !picked.from && !rows.includes(picked)) picked = null;
+    if (picked && !rows.includes(picked)) picked = null;
     $("tabs").innerHTML = TABS.filter(([id]) => data[id]).map(([id, t]) => `<button type="button" data-tab="${id}" aria-pressed="${tab === id}">${t} <span>${fmt(id === tab ? rows.length : found[id].length)}</span></button>`).join("");
     document.querySelectorAll("[data-for]").forEach(e => { e.hidden = !e.dataset.for.split(" ").includes(tab); });
     const used = FIELDS.filter(f => f !== "near" && !$(f).closest("[data-for]").hidden && $(f).value.trim()).length;
     $("sideOpen").textContent = used ? `상세 검색 ${used}` : "상세 검색";
     $("sideDone").textContent = `${fmt(rows.length)}건 보기`;
+    const item = only && data.item && data.item.rows.find(i => i.name === only), listed = only ? data.gear.rows.filter(i => i.name === only) : [], rest = item ? item.n - listed.reduce((n, i) => n + i.n, 0) : 0;
+    $("only").innerHTML = only ? `<button type="button" class="text" data-act="back">${back} 목록으로</button><b>${esc(only)}</b><span>${item ? `매물 ${fmt(item.n)}건, 최저 ${fmt(item.min)}골드` : ""}${rest > 0 && !listed.some(i => i.plain) ? `. ${fmt(rest)}건은 옵션이 없거나 아직 모으지 못했어요` : ""}</span>` : "";
     const d = data[tab], bad = tab === "dye" && $("tint").value.trim() && !A.readColor($("tint").value);
     $("searchMsg").textContent = !d ? (ready ? "경매장 시세를 불러오지 못했어요. 잠시 후 새로고침해 주세요." : "경매장 시세를 불러오는 중이에요.")
       : bad ? "색상 코드는 #FF9EBB 또는 255,158,187처럼 입력해 주세요." : `${when(d.updated)}에 모은 시세${tab === "gear" && d.missing.length ? `. 아직 모으지 못한 분류: ${d.missing.join(", ")}` : ""}`;
-    $("found").innerHTML = !d || bad ? "" : rows.length ? `<table class="market ${tab}"><thead><tr>${head("name", tab === "gear" ? "장비" : tab === "dye" ? "염색 앰플" : "아이템")}${tab === "dye" ? "" : head("cat", "분류", "kind")}${head("min", tab === "gear" ? "가격" : "최저가", "num")}${tab === "gear" ? "" : head("n", "매물", "num cnt")}</tr></thead><tbody>${rows.slice(0, more).map(row).join("")}</tbody></table>${rows.length > more ? `<div class="buttons more"><button type="button" data-act="more">더 보기 (${fmt(rows.length - more)}건)</button></div>` : ""}`
+    $("found").innerHTML = !d || bad ? "" : rows.length ? `<table class="market ${tab}"><thead><tr>${head("name", tab === "gear" ? "장비" : tab === "dye" ? "염색 앰플" : "아이템")}${tab === "dye" || only ? "" : head("cat", "분류", "kind")}${head("min", tab === "gear" ? "가격" : "최저가", "num")}${tab === "gear" && !only ? "" : head("n", "매물", "num cnt")}</tr></thead><tbody>${rows.slice(0, more).map(row).join("")}</tbody></table>${rows.length > more ? `<div class="buttons more"><button type="button" data-act="more">더 보기 (${fmt(rows.length - more)}건)</button></div>` : ""}`
       : `<p>조건에 맞는 매물이 없어요.</p>`;
     drawDetail();
   }
 
   function drawPast() {
-    const chip = (text, attr, extra) => `<span class="fav"><button type="button" data-word="${esc(text)}">${esc(text)}${extra || ""}</button><button type="button" data-${attr}="${esc(text)}" aria-label="${esc(text)} 삭제">${cross}</button></span>`;
+    const chip = (text, attr, extra) => `<span class="fav${attr === "unfav" ? " star" : ""}"><button type="button" data-word="${esc(text)}">${esc(text)}${extra || ""}</button><button type="button" data-${attr}="${esc(text)}" aria-label="${esc(text)} 삭제">${cross}</button></span>`;
     const lowest = f => { const i = data.item && data.item.rows.find(x => x.key === A.squash(f)); return i ? ` <b>${fmt(i.min)}</b>` : ""; };
     $("past").innerHTML = (favs.length ? `<span class="hint">즐겨찾기</span>` + favs.map(f => chip(f, "unfav", lowest(f))).join("") : "")
       + (past.length ? `<span class="hint">최근 검색</span>` + past.map(w => chip(w, "forget")).join("") + (past.length > 1 ? `<button type="button" class="text" data-act="forgetall">모두 삭제</button>` : "") : "");
@@ -114,7 +119,7 @@
     const box = $("detail"), i = picked, was = box.dataset.name;
     box.classList.toggle("open", !!i);
     if (!i) { box.dataset.name = ""; box.innerHTML = rows.length ? `<p class="hint">목록에서 선택하면 자세한 정보가 나와요.</p>` : ""; return; }
-    const fav = favs.includes(i.name), kin = !i.opts && data.gear ? data.gear.rows.filter(g => g.name === i.name).sort((a, b) => a.min - b.min) : [];
+    const fav = favs.includes(i.name);
     const sets = new Map();
     (i.opts || []).forEach(o => sets.set(o.type, (sets.get(o.type) || []).concat(o)));
     const all = [...sets], stats = all.filter(([, l]) => l.length === 1 && !l[0].desc && !l[0].sub), rest = all.filter(s => !stats.includes(s)).sort((a, b) => A.rank(a[0]) - A.rank(b[0]));
@@ -122,12 +127,11 @@
     const body = i.opts ? rest.map(([type, l]) => `<h3>${esc(type)}</h3><ul>${l.map(o => o.desc ? `<li class="wide"><b>${esc([o.sub, o.value].filter(Boolean).join(" "))}</b>${o.desc.split(",").map(t => `<span>${esc(t.trim())}</span>`).join("")}</li>` : li(o.sub, esc(o.value))).join("")}</ul>`).join("")
         + (stats.length ? `<h3>능력치</h3><ul>${stats.map(([type, l]) => li(type, esc(l[0].value === "true" ? "예" : l[0].value))).join("")}</ul>` : "")
         + (i.tints.length ? `<h3>색상</h3><ul>${i.tints.map((c, n) => li("파트 " + "ABC"[n], `<i class="chip" style="background:${c}"></i>${c.toUpperCase()}`)).join("")}</ul>` : "")
-      : kin.length ? `<h3>옵션이 붙은 매물 ${fmt(kin.length)}건</h3><ul class="kin">${kin.slice(0, 15).map(g => `<li><button type="button" data-kin="${data.gear.rows.indexOf(g)}"><b>${fmt(g.min)}</b><small class="opts">${g.pre || g.suf ? `<span><em>${esc([g.pre, g.suf].filter(Boolean).join(" "))}</em></span>` : ""}${line(g) || (g.pre || g.suf ? "" : "<span>개조</span>")}</small></button></li>`).join("")}</ul>${kin.length > 15 ? `<button type="button" data-all="${esc(i.name)}">모두 보기</button>` : ""}`
       : i.hex ? "" : data.gear && data.gear.missing.includes(i.cat) ? `<p class="hint">이 분류의 옵션은 다음에 전체 시세를 모을 때 함께 들어와요.</p>` : "";
-    box.innerHTML = `<div class="top"><div class="head"><h2>${i.opts ? title(i) : esc(i.name)}</h2><button type="button" class="text" data-act="close" aria-label="상세 닫기">${cross}</button></div>
+    box.innerHTML = `<div class="top"><button type="button" class="text tolist" data-act="close">${back} 목록으로</button><div class="head"><h2>${i.opts ? title(i) : esc(i.name)}</h2><button type="button" class="text" data-act="close" aria-label="상세 닫기">${cross}</button></div>
         <p class="price">${fmt(i.min)}골드 <small>${korean(i.min)}</small></p>
         <p class="hint">${i.hex ? `<i class="chip" style="background:${i.hex}"></i>${i.hex.toUpperCase()}, ${i.rgb.join(", ")}<br>` : ""}${esc(i.cat)}${i.opts && i.n === 1 ? "" : `, ${i.opts ? "옵션이 같은 " : ""}매물 ${fmt(i.n)}건`}${i.count > i.n ? `, 총 ${fmt(i.count)}개` : ""}</p></div>
-      <div class="body">${body}<div class="buttons more">${i.from ? `<button type="button" data-act="kinback">${esc(i.name)} 목록</button>` : ""}<button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div></div>`;
+      <div class="body">${body}<div class="buttons more"><button type="button" ${fav ? "data-unfav" : "data-fav"}="${esc(i.name)}">${fav ? "즐겨찾기 삭제" : "즐겨찾기 추가"}</button></div></div>`;
     box.dataset.name = i.name;
     if (was !== i.name) box.querySelector(".body").scrollTop = 0;
   }
@@ -149,14 +153,14 @@
 
   // ---------- 움직이기 ----------
   function setTab(to) { if (tab === to) return; tab = to; sort = SORTS[to]; more = FIRST; picked = null; }
-  const snap = () => ({ tab, group, auto, word: $("word").value, f: Object.fromEntries(FIELDS.map(f => [f, $(f).value])) });
+  const snap = () => ({ tab, group, auto, only, word: $("word").value, f: Object.fromEntries(FIELDS.map(f => [f, $(f).value])) });
   // 뒤로 가기: 화면을 크게 바꾸기 전의 검색 조건을 남겨 두고, 뒤로 가면 그대로 되돌림
   history.scrollRestoration = "manual";
   const keepBack = () => { history.replaceState({ ...snap(), y: scrollY }, ""); history.pushState(snap(), ""); };
   window.addEventListener("popstate", e => {
     const s = e.state;
     if (!s) return;
-    picked = null; tab = s.tab; group = s.group; auto = s.auto; sort = SORTS[tab]; more = FIRST; $("side").classList.remove("open");
+    picked = null; tab = s.tab; group = s.group; auto = s.auto; only = s.only || ""; sort = SORTS[tab]; more = FIRST; $("side").classList.remove("open");
     $("word").value = s.word; drawCats(); FIELDS.forEach(f => { $(f).value = s.f[f]; }); draw();
     if (s.y !== undefined) scrollTo(0, s.y);
   });
@@ -168,8 +172,15 @@
     past = [w, ...past.filter(x => x !== w)].slice(0, 8);
     A.store(PAST, JSON.stringify(past)); drawPast();
   }
+  const hasGear = name => !!data.gear && data.gear.rows.some(g => g.name === name);
+  // 아이템 하나의 매물을 가운데 목록에 펼침
+  function openItem(name) {
+    keepBack(); only = name; setTab("gear"); clear(GEAR_FIELDS); clear(["top"]); draw(); toTop();
+    if (!small.matches && rows.length) { picked = rows[0]; draw(); }
+  }
   function pick(i) {
     remember();
+    if (tab === "item" && hasGear(i.name)) return openItem(i.name);
     if (small.matches && !picked) keepBack(); // 휴대폰에서는 뒤로 가기로 상세를 닫음
     picked = i;
     document.querySelectorAll("[data-item]").forEach(r => { const on = rows[r.dataset.item] === i; r.classList.toggle("on", on); r.querySelector("button").setAttribute("aria-pressed", on); });
@@ -184,13 +195,17 @@
     const b = e.target.closest("button");
     if (!b) return;
     const d = b.dataset;
-    if (d.tab) { keepBack(); setTab(d.tab); if (d.tab === "item") clear(GEAR_FIELDS); auto = false; draw(); toTop(); }
+    if ("clear" in d) { const i = b.parentNode.querySelector("input"); i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); i.focus({ preventScroll: true }); return; }
+    if (d.act === "back") return history.back();
+    if (d.tab) { keepBack(); only = ""; setTab(d.tab); if (d.tab === "item") clear(GEAR_FIELDS); auto = false; draw(); toTop(); }
     if ("group" in d) { group = d.group; $("cat").value = ""; more = FIRST; draw(); toTop(); }
     if (d.sort) { sort = [d.sort, sort[0] === d.sort ? -sort[1] : d.sort === "n" ? -1 : 1]; more = FIRST; draw(); toTop(); }
-    if (d.word) { keepBack(); clear(FIELDS); group = ""; auto = true; setTab("item"); $("word").value = d.word; more = FIRST; draw(); toTop(); if (tab === "item" && !small.matches) { const same = rows.find(r => r.key === A.squash(d.word)); if (same) { picked = same; draw(); } } }
-    if (d.all) { keepBack(); clear(FIELDS); group = ""; setTab("gear"); auto = false; $("word").value = d.all; draw(); toTop(); }
-    if (d.kin) { picked = { ...data.gear.rows[d.kin], from: picked }; drawDetail(); }
-    if (d.clear) { $("word").value = ""; auto = true; more = FIRST; draw(); $("word").focus({ preventScroll: true }); }
+    if (d.word) {
+      const same = data.item && data.item.rows.find(r => r.key === A.squash(d.word));
+      if (same && hasGear(same.name)) return openItem(same.name);
+      keepBack(); only = ""; clear(FIELDS); group = ""; auto = true; setTab("item"); $("word").value = d.word; more = FIRST; draw(); toTop();
+      if (same && tab === "item" && !small.matches) { picked = same; draw(); }
+    }
     if (d.side) { $("side").classList.toggle("open", d.side === "open"); if (d.side === "close") toTop(); }
     if (d.fav) favs.push(d.fav);
     if (d.unfav) favs = favs.filter(f => f !== d.unfav);
@@ -199,15 +214,14 @@
     if (d.act === "forgetall") past = [];
     if (d.forget || d.act === "forgetall") { A.store(PAST, JSON.stringify(past)); drawPast(); }
     if (d.act === "more") { more += STEP; draw(); }
-    if (d.act === "reset") { clear(FIELDS); group = ""; auto = true; draw(); }
-    if (d.act === "kinback") { picked = picked.from; drawDetail(); }
+    if (d.act === "reset") { only = ""; clear(FIELDS); group = ""; auto = true; draw(); }
     if (d.act === "close") { if (small.matches && history.state) history.back(); else { picked = null; draw(); } }
   });
   // 입력하면 바로 목록이 걸러짐. 한글을 조합하는 중에도 따라감
   document.addEventListener("input", e => {
     if (e.target.id === "tintPick") $("tint").value = e.target.value.toUpperCase();
     if (e.target.id === "tint") { const c = A.readColor(e.target.value); if (c) $("tintPick").value = A.hexOf(c); }
-    if (e.target.id === "word") auto = tab !== "dye";
+    if (e.target.id === "word") { auto = tab !== "dye"; only = ""; } // 새로 검색하면 고른 아이템에서 나옴
     more = FIRST; draw();
     if (e.target.id === "word") toTop();
   });

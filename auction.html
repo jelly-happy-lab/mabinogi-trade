@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>경매장 - 알파카 상단</title>
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=27">
 </head>
 <body class="compact">
 <header id="hero">
@@ -19,9 +19,10 @@
 <!-- 내려도 위에 남는 줄: 검색, 보기, 분류 묶음 -->
 <div id="strip">
   <div class="in">
-    <form id="searchForm" class="search"><span class="clearable"><input id="word" type="search" autocomplete="off" enterkeyhint="search" aria-label="아이템, 인챈트, 세공 이름" placeholder="아이템, 인챈트, 세공 이름"><button type="button" data-clear="word" aria-label="검색어 지우기" hidden></button></span><button type="button" id="sideOpen" data-side="open">상세 검색</button></form>
+    <form id="searchForm" class="search"><span class="clearable"><input id="word" type="search" autocomplete="off" enterkeyhint="search" aria-label="아이템, 인챈트, 세공 이름" placeholder="아이템, 인챈트, 세공 이름"><button type="button" data-clear aria-label="검색어 지우기"></button></span><button type="button" id="sideOpen" data-side="open">상세 검색</button></form>
     <div id="tabs" role="group" aria-label="보기"></div>
     <div id="groups" class="picks" role="group" aria-label="분류 묶음"></div>
+    <div id="only"></div>
   </div>
 </div>
 <main class="in">
@@ -31,13 +32,13 @@
       <div class="head"><h2>상세 검색</h2><button type="button" class="text" data-act="reset">조건 지우기</button></div>
       <!-- data-for: 그 칸이 보이는 화면. item 아이템, gear 장비 매물, dye 염색 색상 -->
       <label class="field" data-for="item gear">분류<select id="cat"></select></label>
-      <label class="field" data-for="item gear">접두 인챈트<input id="pre" autocomplete="off" placeholder="충돌의"></label>
-      <label class="field" data-for="item gear">접미 인챈트<input id="suf" autocomplete="off" placeholder="크로코다일"></label>
+      <label class="field" data-for="item gear">접두 인챈트<span class="clearable"><input id="pre" autocomplete="off" placeholder="충돌의"><button type="button" data-clear tabindex="-1" aria-label="지우기"></button></span></label>
+      <label class="field" data-for="item gear">접미 인챈트<span class="clearable"><input id="suf" autocomplete="off" placeholder="크로코다일"><button type="button" data-clear tabindex="-1" aria-label="지우기"></button></span></label>
       <fieldset data-for="item gear"><legend>세공 (3개까지 함께)</legend><div id="reforge"></div></fieldset>
-      <label class="field" data-for="item gear">그 밖의 옵션<input id="etc" autocomplete="off" placeholder="에르그 S, 특별 개조 R"></label>
+      <label class="field" data-for="item gear">그 밖의 옵션<span class="clearable"><input id="etc" autocomplete="off" placeholder="에르그 S, 특별 개조 R"><button type="button" data-clear tabindex="-1" aria-label="지우기"></button></span></label>
       <label class="field" data-for="dye">색상 코드<span class="tint"><input id="tintPick" type="color" value="#ff9ebb" aria-label="색 고르기"><input id="tint" autocomplete="off" placeholder="#FF9EBB"></span></label>
       <label class="field" data-for="dye">비슷한 정도<select id="near"><option value="0">같은 색만</option><option value="40" selected>거의 같은 색</option><option value="110">비슷한 색까지</option></select></label>
-      <label class="field" data-for="item gear dye">최대 가격<input id="top" inputmode="numeric" autocomplete="off"></label>
+      <label class="field" data-for="item gear dye">최대 가격<span class="clearable"><input id="top" inputmode="numeric" autocomplete="off" placeholder=" "><button type="button" data-clear tabindex="-1" aria-label="지우기"></button></span></label>
       <button type="button" class="main" data-side="close" id="sideDone">결과 보기</button>
     </aside>
     <div><p id="searchMsg" role="status"></p><div id="found"></div></div>
@@ -45,11 +46,11 @@
   </div>
 </main>
 <footer class="in">비공식 도구입니다. 경매장 시세는 매일 오후 5시와 10시쯤 새로 모아요. 이미 팔린 매물이 보일 수 있어요. Data based on NEXON Open API</footer>
-<script src="js/data.js?v=26"></script>
-<script src="js/calc.js?v=26"></script>
-<script src="js/lands.js?v=26"></script>
-<script src="js/scene.js?v=26"></script>
-<script src="js/auction.js?v=26"></script>
-<script src="js/auction-page.js?v=26"></script>
+<script src="js/data.js?v=27"></script>
+<script src="js/calc.js?v=27"></script>
+<script src="js/lands.js?v=27"></script>
+<script src="js/scene.js?v=27"></script>
+<script src="js/auction.js?v=27"></script>
+<script src="js/auction-page.js?v=27"></script>
 </body>
 </html>

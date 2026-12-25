@@ -14,10 +14,13 @@ window.CALC = (function () {
   }
 
   // 조달 방법을 고르지 않은 재료의 기본값. 직접 만드는 6티어 재료는 own, 나머지는 auto
-  const defaultMode = (data, name) => data.selfMade.includes(name) || name.startsWith("탈틴 농장") ? "own" : "auto";
+  const defaultMode = (data, name) => data.selfMade.includes(name) || data.crops[name] ? "own" : name.startsWith("탈틴 농장") ? (data.recipes[name] ? "craft" : "own") : "auto";
+  // 6티어에 드는 시즌 재료인지. 재료 준비에서 한 묶음으로 모아 보여 줌
+  const isSeason = (data, name) => !!data.crops[name] || data.selfMade.includes(name) || name.startsWith("탈틴 농장") || Object.values(data.tier6).some(t => t.mats[name]);
 
   function modeOf(data, name, market, seen) {
     if (market.modes[name]) return market.modes[name];
+    if (data.crops[name]) return "own";
     if (market.supply === "own") return data.recipes[name] && !(seen || []).includes(name) ? "craft" : "own";
     return market.supply === "buy" ? "buy" : defaultMode(data, name);
   }
@@ -313,5 +316,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

@@ -19,6 +19,7 @@ window.COLLECT = (function () {
   function names(D, C) {
     const items = D.posts.flatMap(p => C.itemsOf(D, p.id));
     const need = C.needs(D, items.map(i => ({ item: i, qty: i.limit })));
+    Object.keys(D.crops).forEach(n => { delete need[n]; }); // 등급마다 이름이 다른 농장 작물은 조회하지 않음
     D.guarantees.forEach(g => { if (g.item) need[g.item] = 1; }); // 보증서 가격도 함께
     return { need, extra: new Set(D.guarantees.map(g => g.item).filter(Boolean)), direct: new Set(items.flatMap(i => Object.keys(i.mats))) };
   }
@@ -134,8 +135,8 @@ window.COLLECT = (function () {
             const k = label(i), g = got.get(k) || [k, c, Infinity, 0, 0];
             g[2] = Math.min(g[2], i.auction_price_per_unit); g[3]++; g[4] += i.item_count; got.set(k, g);
             if (e >= 0) {
-              const opts = optionsOf(i);
-              if (opts.length) found.push([i.item_name, e, i.auction_price_per_unit, 1, opts, AUCTION.colorsOf(i).slice(0, 3).map(t => AUCTION.hexOf(t).slice(1)).join("")]);
+              const opts = optionsOf(i); // 옵션이 없는 장비는 이름별로 한 줄로 묶임
+              found.push([i.item_name, e, i.auction_price_per_unit, 1, opts, opts.length ? AUCTION.colorsOf(i).slice(0, 3).map(t => AUCTION.hexOf(t).slice(1)).join("") : ""]);
             }
             if (CATS[c] === DYE) {
               const hex = dyeOf(i), k2 = i.item_name + "|" + hex, d = tint.get(k2) || [i.item_name, hex, Infinity, 0];
