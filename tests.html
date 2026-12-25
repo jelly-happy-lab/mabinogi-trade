@@ -3,8 +3,8 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><details id="all"><summary>검사 목록</summary><ol id="list"></ol></details>
-<script src="js/data.js?v=64"></script><script src="js/calc.js?v=64"></script>
-<script src="js/move.js?v=64"></script><script src="js/auction.js?v=64"></script><script src="tools/collect-core.js?v=64"></script><script src="js/icons.js?v=64"></script>
+<script src="js/data.js?v=65"></script><script src="js/calc.js?v=65"></script>
+<script src="js/move.js?v=65"></script><script src="js/auction.js?v=65"></script><script src="tools/collect-core.js?v=65"></script><script src="js/icons.js?v=65"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -102,6 +102,7 @@ check("농장 제작법: 유저 글의 2025년 12월 필요 작물 합계와 같
 check("적철판 1개에 적철석 50개 (적철괴 10 x 적철석 5)", C.prep(D, [{ item: { key: "x", name: "x", mats: { "적철판": 1 } }, qty: 1 }], mk({}), {}).filter(r => r.name === "적철석").map(r => r.need), [50]);
 check("모든 기초 재료에 수급처가 있음", Object.keys(COLLECT.names(D, C).need).filter(n => !D.recipes[n] && !D.from[n] && !D.shop.includes(n) && !COLLECT.names(D, C).extra.has(n)), []);
 check("모으는 재료가 모두 알맞은 수급처로 묶임", [Object.keys(COLLECT.names(D, C).need).filter(n => !D.recipes[n] && !COLLECT.names(D, C).extra.has(n) && C.placeOf(D, n) === "그 밖의 수급처"), ["베이스 허브", "금괴", "종이", "산딸기", "탈틴 농장 고무"].map(n => C.placeOf(D, n))], [[], ["마을과 필드 채집", "가공과 합성", "상점", "희귀 채집물", "탈틴 농장"]]);
+check("6티어 기간: 시작과 끝이 모두 첫 목요일 오전 7시", [D.tier6From, D.tier6ValidUntil].map(t => { const k = new Date(Date.parse(t) + 324e5); return [k.getUTCDay(), k.getUTCHours(), k.getUTCDate() <= 7]; }), [[4, 7, true], [4, 7, true]]);
 check("얻는 곳에 적은 이름이 모두 실제 재료", Object.keys(D.from).filter(n => !(n in COLLECT.names(D, C).need)), []);
 check("교역소 메뉴 그림이 모두 있음", ["all", ...D.posts.map(x => x.id)].filter(id => !ICONS.post(id)), []);
 check("모든 교역품에 그림이 있음", D.posts.flatMap(x => C.itemsOf(D, x.id)).filter(i => !ICONS.of(i.name)).map(i => i.name), []);

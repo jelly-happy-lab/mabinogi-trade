@@ -213,13 +213,22 @@
     $("guaranteeField").innerHTML = id === "none" || D.guarantees.find(g => g.id === id).free ? "" : field("보증서 가격 (비우면 경매장 시세)", num("guaranteePrice", id, "보증서 가격"));
   }
 
+  // 한국 날짜로 "1월 7일"
+  const dayText = t => new Date(t).toLocaleDateString("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
+  // 지금 시즌과, 이 목록이 언제 기준인지
+  function seasonText() {
+    const left = Math.ceil((new Date(D.tier6ValidUntil) - Date.now()) / 864e5), part = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
+    return `<dl class="seasonbar">${part("교역 시즌", `<b>${D.season.name}</b> ${D.season.from} ~ ${D.season.to}`)}${part("6티어 (매월 변경)", `${dayText(D.tier6From)} ~ ${dayText(D.tier6ValidUntil)}${left > 0 ? ` <b>${left}일 남음</b>` : " <b>변경 확인 필요</b>"}`)}${part("1~5티어", `${D.listDate} 게임에서 확인`)}</dl>`;
+  }
+
   function buildGoods() {
     const list = items();
     $("goods").innerHTML = `
+      ${seasonText()}
       <div id="messages" aria-live="polite"></div>
       ${list.length ? `<table><thead><tr><th>교역품</th><th class="num">남은 횟수</th><th class="num">판매 시세</th><th class="num">개당 재료비</th><th class="num"><span class="gainName"></span></th><th class="num">적재 수량</th></tr></thead>
         ${chosen().map(id => { const g = list.filter(i => i.post === id).sort((a, b) => b.tier - a.tier); return `<tbody class="at-${id}"><tr class="group"><th colspan="6"><div><i class="mark">${ICONS.post(id)}</i><b>${g[0].postName}</b><span data-fit="${id}"></span><span class="acts"><button type="button" class="text" data-tosell="${id}">목적지 비교</button><button type="button" class="text" data-topost="${id}">필요한 재료</button><button type="button" class="text" data-done="${id}">교환 완료</button></span></div></th></tr>
-        ${g.map(i => `<tr><td class="name withpic big"><i class="pic">${ICONS.of(i.name)}</i><span class="tier t${i.tier}">T${i.tier}</span>${i.name}<small class="mats">${Object.entries(i.mats).map(([m, n]) => mat(m, n)).join("")}</small><small>무게 ${i.weight}, 한 칸 ${i.stack}개</small><small data-best="${i.key}"></small></td>
+        ${g.map(i => `<tr><td class="name withpic big"><i class="pic">${ICONS.of(i.name)}</i><span class="tier t${i.tier}">T${i.tier}</span>${i.name}<small class="mats">${Object.entries(i.mats).map(([m, n]) => mat(m, n)).join("")}</small><small>무게 ${i.weight}, 한 칸 ${i.stack}개${i.tier === 6 ? `, ${dayText(D.tier6ValidUntil)} 오전 7시까지` : ""}</small><small data-best="${i.key}"></small></td>
           <td class="num" data-l="남은 횟수"><input inputmode="numeric" data-g="left" data-k="${i.key}" data-t="num" data-max="${i.limit}" data-int="1" aria-label="${i.name} 남은 교환 횟수" value="${leftOf(i)}"></td>
           <td class="num" data-l="판매 시세">${clearable(`<input inputmode="decimal" data-sell="${i.key}" aria-label="${i.name} 판매 시세" placeholder="${refOf(i) ? fmt(refOf(i)) : "두카트"}" value="${typed(i) === null ? "" : typed(i).toLocaleString("ko-KR")}">`)}</td>
           <td class="num" data-l="개당 재료비"><span data-cost="${i.key}"></span></td><td class="num" data-l="개당 골드 손익"><span data-gain="${i.key}"></span><small data-ducat="${i.key}"></small></td>
@@ -663,6 +672,7 @@
   function notice() {
     const msgs = [];
     if (new Date() >= new Date(D.tier6ValidUntil)) msgs.push("이번 달 6티어 교역품이 변경되었을 수 있어요.");
+    if (new Date() >= new Date(D.season.check)) msgs.push("새 교역 시즌이 시작되었을 수 있어요.");
     if (!canSave) msgs.push("이 브라우저에서는 입력값이 저장되지 않아요.");
     $("notice").hidden = !msgs.length;
     $("notice").textContent = msgs.join(" ");
