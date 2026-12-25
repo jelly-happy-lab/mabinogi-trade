@@ -92,6 +92,7 @@ window.CALC = (function () {
       pct: base + g.pct,
       multiplier: (1 + (base + g.pct) / 100) * times,
       withoutGuarantee: (1 + base / 100) * times,
+      goldMultiplier: (1 + (base + (g.goldOut ? 0 : g.pct)) / 100) * times, // 골드에 붙는 배수
       guarantee: g
     };
   }
@@ -149,10 +150,10 @@ window.CALC = (function () {
     돌려주는 값: { qty: {key: 개수}, out: [재료비가 더 커서 뺀 이름], unknown: [시세를 몰라 뺀 이름], tier: 모두 몰라서 티어순으로 채웠는지 }
   */
   function bestFill(data, list, market, bonuses, rate, cap) {
-    const mul = bonus(data, bonuses).multiplier, out = [], unknown = [], first = [];
+    const { multiplier: mul, goldMultiplier: goldMul } = bonus(data, bonuses), out = [], unknown = [], first = [];
     const rows = list.map(({ item, price, left }) => {
       const cost = itemCost(data, item, market).cost, known = price !== null && cost !== null;
-      const value = known ? price * mul * (rate + goldRate(data, item)) - cost : 0;
+      const value = known ? price * (mul * rate + goldMul * goldRate(data, item)) - cost : 0;
       if (item.season) { if (left > 0) first.push({ key: item.key, tier: item.tier, price, max: Math.floor(left), stack: item.stack, weight: item.weight }); return null; }
       if (left > 0 && !known) unknown.push(item.name); else if (left > 0 && value <= 0) out.push(item.name);
       return { key: item.key, tier: item.tier, price, value, max: Math.floor(left), stack: item.stack, weight: item.weight };
@@ -181,12 +182,12 @@ window.CALC = (function () {
     const ducats = base * bo.multiplier + instant;
     const guaranteeGold = used ? opt.guaranteePrice : 0; // 가격 미입력이면 null
     const known = guaranteeGold !== null && !noPrice.length && !noCost.length;
-    const gold = goldBase * bo.multiplier, rate = opt.rate || 0; // 골드 가치를 모르면 받은 골드만 셈
+    const gold = goldBase * bo.goldMultiplier, rate = opt.rate || 0; // 골드 가치를 모르면 받은 골드만 셈
     return {
       count, slots, weight, base, ducats, gold, cost, guaranteeGold, noPrice, noCost,
       profit: known ? ducats * rate + gold - cost - guaranteeGold : null,
       guaranteeGain: used && guaranteeGold !== null
-        ? (base * rate + goldBase) * (bo.multiplier - bo.withoutGuarantee) + instant * rate - guaranteeGold : null
+        ? base * rate * (bo.multiplier - bo.withoutGuarantee) + goldBase * (bo.goldMultiplier - bo.withoutGuarantee) + instant * rate - guaranteeGold : null
     };
   }
 
@@ -237,14 +238,23 @@ window.CALC = (function () {
     목적지 추천: 교역품 전부의 시세를 아는 마을끼리만 견줌. 기본 목적지(base)의 시세도 모두 알아야 추천함
     일부만 입력했을 때 우연히 채워진 마을을 추천하지 않게 하려는 것. 추천할 수 없으면 null
     매월 바뀌는 6티어는 아직 시세가 하나도 없으면 빼고 견줌
-    minutes = 마을까지 걸리는 분을 돌려주는 함수. 넣으면 1분에 받는 두카트로 견줌. 시간을 모르는 교역소는 가장 많이 받는 곳
+    minutes = 마을까지 걸리는 분을 돌려주는 함수 (모르면 null), mode 는 choose 참고
   */
-  function bestTown(data, items, priceAt, bonuses, base, minutes) {
+  function bestTown(data, items, priceAt, bonuses, base, minutes, mode, extra) {
     const known = items.filter(i => !i.season || data.towns.some(t => priceAt(t, i) !== null));
     const full = compare(data, known.map(item => ({ item, qty: item.limit })), priceAt, bonuses).filter(r => r.full);
-    if (!full.some(r => r.town === base)) return null;
-    if (!minutes || full.some(r => !(minutes(r.town) > 0))) return full[0].town;
-    return full.reduce((a, b) => b.ducats / minutes(b.town) > a.ducats / minutes(a.town) ? b : a).town;
+    return full.some(r => r.town === base) ? choose(data, full, minutes, mode, extra).town : null;
+  }
+  /*
+    많이 받는 순서로 놓인 마을 가운데 하나를 고름
+    mid 절충: 최고가의 90%(travel.good) 이상 받는 곳 중 가장 가까운 곳, fast 시간 대비: 1분에 받는 두카트가 가장 많은 곳, max 최고가
+    이동 시간을 모르는 교역소는 최고가
+  */
+  function choose(data, full, minutes, mode, extra) {
+    if (!minutes || mode === "max" || full.some(r => minutes(r.town) === null)) return full[0];
+    const add = extra === undefined ? data.travel.extra : extra, best = (list, f) => list.reduce((a, b) => f(b) > f(a) ? b : a);
+    if (mode === "fast") return best(full, r => r.ducats / (minutes(r.town) + add));
+    return best(full.filter(r => r.ducats >= full[0].ducats * data.travel.good), r => -minutes(r.town));
   }
 
   // 게임 창에서 옮긴 글을 마을별 숫자로. "코르 1,234 시즌 두카트"처럼 마을 이름이 있으면 그 마을에, 숫자만 있으면 from 부터 차례대로
@@ -331,11 +341,10 @@ window.CALC = (function () {
     return out;
   }
 
-  // 이동 속도: 의상 세공과 알파카 로브는 큰 쪽만, 나머지는 더함
+  // 이동 속도: 의상 세공, 로브, 30% 포션은 가장 큰 것 하나만. 신발과 교역 포션은 더함
   function speed(data, s) {
-    let pct = Math.max(s.outfit || 0, s.robe ? data.robeSpeed : 0);
-    data.speedBuffs.forEach(b => { if (s[b.id]) pct += b.pct; });
-    return pct;
+    const main = Math.max((s.level || 0) * data.outfitStep, ...data.speedMain.map(b => s[b.id] ? b.pct : 0));
+    return main + data.shoes.find(x => x.id === (s.shoe || "none")).pct + data.speedAdd.reduce((n, b) => n + (s[b.id] ? b.pct : 0), 0);
   }
 
   // 이 교역품들을 교환할 때 재료가 몇 개 필요한지. 직접 만들 때 드는 하위 재료도 셈
@@ -359,5 +368,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, travel, sailsIn, bestTown, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

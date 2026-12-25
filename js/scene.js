@@ -34,24 +34,32 @@ window.SCENE = (function () {
   }
 
   /*
-    날씨: "" 계절 따라, clear 맑음 (파란 잎사귀와 나비), snow 눈, petal 꽃비
+    날씨: "" 계절 따라, clear 맑음 (연두 잎사귀, 나비, 작은 새), snow 눈, petal 꽃비
     계절 따라: 12~2월은 눈, 3~5월은 꽃비, 나머지는 맑음
   */
   const WEATHER = [["", "계절 따라"], ["clear", "맑음"], ["snow", "눈"], ["petal", "꽃비"]];
   const season = month => [11, 0, 1].includes(month) ? "snow" : [2, 3, 4].includes(month) ? "petal" : "clear";
 
-  // 맑은 날의 나비. 날개 두 장을 접었다 폄. 글씨가 있는 왼쪽 위는 피함
-  const fly = (i, c) => `<b style="left:${[66, 30, 82, 6][i]}%;top:${[13, 60, 27, 66][i]}%;animation-duration:${[19, 24, 21, 27][i]}s;animation-delay:-${i * 6}s"><svg viewBox="-16 -13 32 26" width="${[26, 20, 22, 18][i]}">${[1, -1].map(d => `<g transform="scale(${d} 1)"><g class="wing"><path fill="${c}" d="M1 0C3-12 15-14 15-6 15 0 7 2 1 1z"/><path fill="${c}" opacity=".75" d="M1 1c7 0 11 3 9 8-3 4-8 0-9-6z"/></g></g>`).join("")}<path stroke="#43285f" stroke-width="1.800" stroke-linecap="round" d="M0-5V6"/></svg></b>`;
+  // 맑은 날의 나비와 작은 새. 글씨가 있는 곳은 피함. at = [왼쪽, 위], 휴대폰에서는 phone 자리
+  const wings = c => [1, -1].map(d => `<g transform="scale(${d} 1)"><g class="wing"><path fill="${c}" d="M1 0C3-12 15-14 15-6 15 0 7 2 1 1z"/><path fill="${c}" opacity=".8" d="M1 1c7 0 11 3 9 8-3 4-8 0-9-6z"/></g></g>`).join("");
+  const butterfly = c => `<svg viewBox="-16 -13 32 26" width="24">${wings(c)}<path stroke="#8a6a5c" stroke-width="1.800" stroke-linecap="round" d="M0-5V6"/></svg>`;
+  const bird = `<svg viewBox="0 0 52 40" width="42"><path fill="#a58a94" d="M2 15c6-2 13 1 17 6l-4 5C9 24 4 20 2 15z"/><path fill="#fffdf8" d="M14 24C14 12 23 6 32 6c9 0 14 6 14 13 0 10-8 16-17 16-9 0-15-4-15-11z"/><path fill="#f7b7bf" opacity=".8" d="M33 21a3 2.400 0 1 0 6 0 3 2.400 0 1 0-6 0z"/><circle cx="38" cy="15" r="1.900" fill="#43285f"/><path fill="#f0a65a" d="M45 15l6 2.500-6 2.500z"/><path class="flap" fill="#c3a9b0" d="M20 20c5-3 12-2 14 2-2 6-9 8-14 4z"/></svg>`;
+  const FLY = [
+    { art: butterfly("#fffdf4"), at: [66, 13], phone: [44, 65], time: 19 }, { art: butterfly("#fff2a8"), at: [30, 60], phone: [8, 68], time: 24 },
+    { art: butterfly("#fff2a8"), at: [84, 29], phone: [88, 66], time: 21 }, { art: butterfly("#fffdf4"), at: [6, 68], phone: [58, 92], time: 27 },
+    { art: bird, at: [60, 25], phone: [60, 64], time: 23 }, { art: bird, at: [40, 7], phone: [], time: 29 }
+  ];
+  const flyers = () => FLY.map((f, i) => `<b class="${f.phone.length ? "" : "wide"}" style="--x:${f.at[0]}%;--y:${f.at[1]}%;--px:${f.phone[0]}%;--py:${f.phone[1]}%;animation-duration:${f.time}s;animation-delay:-${i * 6}s">${f.art}</b>`).join("");
 
   // 눈송이, 꽃잎, 잎사귀는 매번 같은 자리에서 시작하도록 순서대로 정함
   function weather(choice) {
-    const now = choice || season(new Date().getMonth()), leaf = now !== "snow", box = document.getElementById("snow"), blue = ["#8db4ee", "#a9c9f6", "#7fa3e0"];
+    const now = choice || season(new Date().getMonth()), leaf = now !== "snow", box = document.getElementById("snow"), green = ["#a5d482", "#c3e39a", "#86c98b"];
     document.body.classList.toggle("winter", now === "snow");
     box.className = now;
     box.innerHTML = Array.from({ length: { snow: 60, petal: 34, clear: 16 }[now] }, (_, i) => {
       const size = now === "clear" ? 12 + i % 3 * 3 : leaf ? 9 + i % 3 * 3 : 3 + i % 4 * 2, time = (now === "clear" ? 14 : 9) + i % 8;
-      return `<i style="left:${(i * 37 + 5) % 104 - 4}%;--rest:${(i * 53) % 95}%;--turn:${(i * 67) % 360}deg;width:${size}px;height:${leaf ? size * (now === "clear" ? .55 : .72) : size}px;${now === "clear" ? `background:${blue[i % 3]};` : ""}animation-duration:${time}s;animation-delay:-${(i * 2.3) % time}s"></i>`;
-    }).join("") + (now === "clear" ? ["#7ea6ea", "#b79be6", "#8fb8f2", "#f4a6c4"].map((c, i) => fly(i, c)).join("") : "");
+      return `<i style="left:${(i * 37 + 5) % 104 - 4}%;--rest:${(i * 53) % 95}%;--turn:${(i * 67) % 360}deg;width:${size}px;height:${leaf ? size * (now === "clear" ? .55 : .72) : size}px;${now === "clear" ? `background:${green[i % 3]};` : ""}animation-duration:${time}s;animation-delay:-${(i * 2.3) % time}s"></i>`;
+    }).join("") + (now === "clear" ? flyers() : "");
   }
 
   // boxes = [{ tier, count }] 한 칸에 하나씩. slots = 최대 칸 수
