@@ -98,11 +98,16 @@
   // ---------- 게임 위에 떠 있는 작은 창 (크롬, 엣지) ----------
   // 창 안의 시계로 움직여서 이 탭이 가려져도 멈추지 않음
   let small = null;
+  // 미니 창에 보일 묶음: 즐겨찾기, 지금, 다음 3개. 채집 화면에서 즐겨찾기 보기를 골랐으면 즐겨찾기만
+  function smallParts(at) {
+    const l = list(at), mine = x => S.pick.includes(x.r.name), rest = l.filter(x => !mine(x)), only = S.view === "fav" && S.pick.length > 0;
+    return [["즐겨찾기", l.filter(mine)], ["지금 (남은 시간)", only ? [] : rest.filter(x => x.open)], ["다음 (시작까지)", only ? [] : rest.filter(x => !x.open).slice(0, 3)]].filter(p => p[1].length);
+  }
   async function openSmall() {
     if (small) return small.focus();
-    // 높이는 지금 보여 줄 줄 수에 맞춤 (한 줄 43, 시계와 제목 118)
-    const l = list(now(), S.pick.length > 0), lines = l.filter(x => x.open).length + Math.min(3, l.filter(x => !x.open).length);
-    try { small = await documentPictureInPicture.requestWindow({ width: 300, height: 118 + 43 * lines }); } catch (e) { return; }
+    // 높이는 지금 보여 줄 만큼. 머리줄 66, 묶음 제목 29, 한 줄 43. 너무 길면 안에서 밀어서 봄
+    const parts = smallParts(now()), height = Math.min(620, 66 + parts.reduce((n, p) => n + 29 + 43 * p[1].length, 0));
+    try { small = await documentPictureInPicture.requestWindow({ width: 300, height }); } catch (e) { return; }
     const d = small.document, st = d.createElement("style");
     st.textContent = `html{scrollbar-width:none}body{margin:0;padding:12px 14px;font:14px/1.35 Pretendard,"Malgun Gothic",sans-serif;color:#43285f;background:#fff}p{margin:0 0 8px;font-size:13px;color:#75668a}p b{font-size:19px;color:#43285f;margin-left:4px}h1{margin:10px 0 2px;font-size:12px;color:#75668a}ol{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:4px 0}svg{width:24px;height:24px;display:block}small{display:block;font-size:12px;color:#75668a}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}header p{margin:0}button{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:9px;background:#f3edf8;color:#43285f;cursor:pointer}button svg{width:19px;height:19px}button[aria-pressed=false]{color:#a99db3}li>b{font-variant-numeric:tabular-nums}.open b{color:#d6336c}`;
     d.head.append(st); d.title = "희귀 채집물";
@@ -110,10 +115,10 @@
     d.body.innerHTML = `<header><p>에린 <b></b></p><button type="button"></button></header><main></main>`;
     const clock = d.querySelector("b"), mute = d.querySelector("button"), body = d.querySelector("main");
     const paint = () => {
-      const at = now(), l = list(at, S.pick.length > 0), li = x => `<li class="${x.open ? "open" : ""}">${ICONS.of(x.r.name)}<span>${x.r.name}<small>${x.r.place}, ${x.open ? x.r.to + "시까지" : x.r.from + "시부터"}</small></span><b>${minSec(x.wait)}</b></li>`, on = l.filter(x => x.open), next = l.filter(x => !x.open).slice(0, 3), state = String(S.sound);
+      const at = now(), li = x => `<li class="${x.open ? "open" : ""}">${ICONS.of(x.r.name)}<span>${x.r.name}<small>${x.r.place}, ${x.open ? x.r.to + "시까지" : x.r.from + "시부터"}</small></span><b>${minSec(x.wait)}</b></li>`, state = String(S.sound);
       clock.textContent = timeText(at);
       if (mute.getAttribute("aria-pressed") !== state) { mute.innerHTML = speaker(S.sound); mute.setAttribute("aria-pressed", state); mute.title = S.sound ? "알림 소리 끄기" : "알림 소리 켜기"; mute.setAttribute("aria-label", mute.title); }
-      body.innerHTML = `${on.length ? `<h1>지금 (남은 시간)</h1><ol>${on.map(li).join("")}</ol>` : ""}${next.length ? `<h1>다음 (시작까지)</h1><ol>${next.map(li).join("")}</ol>` : ""}`;
+      body.innerHTML = smallParts(at).map(([title, l]) => `<h1>${title}</h1><ol>${l.map(li).join("")}</ol>`).join("");
     };
     mute.addEventListener("click", () => { toggleSound(); paint(); });
     paint(); small.setInterval(paint, 1000);
