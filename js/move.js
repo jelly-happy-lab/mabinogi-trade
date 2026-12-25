@@ -61,7 +61,7 @@ window.MOVE = (function () {
   }
   function ask(html) {
     const box = document.createElement("dialog");
-    box.className = "ask"; box.innerHTML = html;
+    box.className = "confirm"; box.innerHTML = html;
     document.body.append(box);
     box.addEventListener("close", () => box.remove());
     box.showModal();
