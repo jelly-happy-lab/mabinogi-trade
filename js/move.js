@@ -5,8 +5,8 @@
   - 받은 내용은 모르는 항목과 특수문자를 걸러낸 뒤에만 저장합니다.
 */
 window.MOVE = (function () {
-  const TRADE = "mabi-trade-v1", KEYS = [TRADE, "mabi-auction-favs", "mabi-auction-past", "mabi-auction-goals", "mabi-general"];
-  const GROUPS = ["top", "go", "load", "bonus", "guaranteePrice", "speed", "prices", "modes", "rates", "sell", "sellAt", "towns", "left", "qty", "hand", "have", "prep", "gather"];
+  const TRADE = "mabi-trade-v1", KEYS = [TRADE, "mabi-auction-favs", "mabi-auction-past", "mabi-auction-goals", "mabi-general", "mabi-gather"];
+  const GROUPS = ["top", "go", "load", "bonus", "guaranteePrice", "speed", "prices", "modes", "rates", "sell", "sellAt", "towns", "left", "qty", "hand", "have", "prep"];
 
   // 숫자, 참거짓, 짧은 글자만 남김. 화면에 그대로 그려도 안전하도록 태그에 쓰는 글자가 있으면 버림
   const okText = t => typeof t === "string" && t.length <= 80 && !/[<>"'`&\\]/.test(t);
