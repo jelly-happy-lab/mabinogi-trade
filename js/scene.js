@@ -77,5 +77,44 @@ window.SCENE = (function () {
     }).join("");
   }
 
-  return { cargo, weather, place, WEATHER, season };
+  /*
+    물물교역이 아닌 페이지의 짐. 수레 바닥은 y 284, 폭은 28~505. 화면에서는 아주 작으니 크고 단순하게 그림
+    limited 한정품: 보물 상자, 리본 상자, 돈주머니 / auction 경매장: 망치, 칼, 염색약, 가격표 상자
+  */
+  const p = (d, f, more = "") => `<path d="${d}" fill="${f}" ${more}/>`, line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const coin = (x, y, r = 17) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f0ae3c"/><circle cx="${x}" cy="${y - 2}" r="${r - 4}" fill="#ffd773"/>`;
+  const shine = (x, y, r, wait) => p(`M${x} ${y - r}q${r * .15} ${r * .85} ${r} ${r}q${-r * .85} ${r * .15} ${-r} ${r}q${-r * .15} ${-r * .85} ${-r} ${-r}q${r * .85} ${-r * .15} ${r} ${-r}z`, "#fff", `class="twinkle" style="animation-delay:-${wait}s"`);
+  const gift = (x, y, w, h, c, dark, ribbon) => `<g transform="translate(${x} ${y})"><rect width="${w}" height="${h}" rx="9" fill="${c}"/>${p(`M0 ${h - 18}h${w}v9a9 9 0 0 1-9 9H9a9 9 0 0 1-9-9z`, dark)}<rect x="${w / 2 - 9}" width="18" height="${h}" fill="${ribbon}"/><rect x="-5" y="-5" width="${w + 10}" height="24" rx="7" fill="${dark}"/><rect x="${w / 2 - 9}" y="-5" width="18" height="24" fill="${ribbon}"/>${p(`M${w / 2} -6c-10-26-40-24-36-8 2 9 20 10 36 8zM${w / 2} -6c10-26 40-24 36-8-2 9-20 10-36 8z`, ribbon)}</g>`;
+  const pouch = (x, y, c, dark) => `<g transform="translate(${x} ${y})">${p("M30 30C6 48-4 74 4 92c4 9 12 12 24 12h34c12 0 20-3 24-12 8-18-2-44-26-62z", c)}${p("M4 88c0 0 40 10 82 0-3 11-11 16-24 16H28C15 104 7 99 4 88z", dark)}${p("M24 6c8 5 12 5 21 0 9 5 13 5 21 0l-7 24H31z", c)}${line("M29 30h32", "#ffd773", 8)}${coin(45, 68, 15)}</g>`;
+  const dye = (x, y, c) => `<g transform="translate(${x} ${y})">${p("M17 22v14C4 42 0 52 0 62v14c0 8 5 12 12 12h32c7 0 12-4 12-12V62c0-10-4-20-17-26V22z", "#fff8f4")}${p("M5 58h46v17c0 5-3 8-8 8H13c-5 0-8-3-8-8z", c)}<rect x="13" y="8" width="30" height="16" rx="5" fill="#96707f"/>${line("M12 52c2-5 5-7 9-9", "#fff", 5)}</g>`;
+  const LOADS = {
+    limited: gift(38, 190, 104, 94, "#ee8fa6", "#dc6f8c", "#fff3df") + gift(52, 122, 72, 60, "#8f9be0", "#747fcc", "#ffe0a0")
+      + p("M168 176c0-46 24-66 60-66h76c36 0 60 20 60 66z", "#8a4f3f") + p("M184 176c0-34 18-50 46-50h72c28 0 46 16 46 50z", "#5e3340")
+      + [[206, 184], [240, 176], [276, 180], [312, 175], [334, 186], [224, 160], [258, 154], [296, 157], [276, 138]].map(c => coin(...c, 20)).join("")
+      + `<rect x="164" y="186" width="204" height="98" rx="10" fill="#b56a4b"/>` + p("M164 258h204v16a10 10 0 0 1-10 10H174a10 10 0 0 1-10-10z", "#96543f") + `<rect x="164" y="186" width="204" height="17" rx="7" fill="#ffd36e"/><rect x="186" y="186" width="17" height="98" fill="#ffd36e"/><rect x="329" y="186" width="17" height="98" fill="#ffd36e"/><rect x="246" y="190" width="40" height="46" rx="9" fill="#ffd36e"/><circle cx="266" cy="211" r="7" fill="#43285f"/><rect x="263" y="211" width="6" height="15" rx="3" fill="#43285f"/>`
+      + pouch(386, 180, "#c79bd4", "#ac7dbd") + coin(384, 270, 14) + shine(232, 132, 17, 0) + shine(326, 146, 13, 1.1) + shine(120, 116, 11, 2),
+    auction: p("M152 134h32v70h-32z", "#dfe6f4") + p("M168 134h16v70h-16z", "#b9c4df") + `<rect x="159" y="78" width="18" height="46" fill="#8a4f3f"/><circle cx="168" cy="72" r="14" fill="#ffd36e"/><rect x="124" y="118" width="88" height="20" rx="10" fill="#ffd36e"/>`
+      + `<rect x="40" y="198" width="200" height="86" rx="9" fill="#d49a6a"/>` + p("M40 254h200v21a9 9 0 0 1-9 9H49a9 9 0 0 1-9-9z", "#ba7f55") + line("M46 226h188", "#ba7f55", 5)
+      + line("M206 200c10 8 10 16 6 26", "#43285f", 4) + `<g transform="rotate(10 210 246)">${p("M210 220l22 17v32a6 6 0 0 1-6 6h-32a6 6 0 0 1-6-6v-32z", "#fff6e6")}<circle cx="210" cy="236" r="5" fill="#43285f"/>${coin(210, 257, 11)}</g>`
+      + dye(56, 110, "#ee7f92") + dye(262, 196, "#62b8b4") + dye(254, 108, "#8f9be0").replace("translate(254 108)", "translate(290 134) scale(.7)")
+      + `<rect x="338" y="256" width="152" height="28" rx="9" fill="#8a4f3f"/><rect x="354" y="240" width="120" height="20" rx="8" fill="#b56a4b"/>`
+      + `<g class="gavel">${line("M418 178l74 40", "#b56a4b", 15)}<g transform="rotate(28 400 170)"><rect x="370" y="124" width="60" height="92" rx="9" fill="#8a4f3f"/><rect x="364" y="122" width="72" height="17" rx="7" fill="#ffd36e"/><rect x="364" y="201" width="72" height="17" rx="7" fill="#ffd36e"/></g></g>` + shine(208, 92, 15, .6)
+  };
+  // 채집: 바구니에 즐겨찾기한 채집물. 새로 넣은 것만 위에서 떨어짐
+  let held = null;
+  function basket(names) {
+    const now = names.join();
+    if (held && held.join() === now) return;
+    const size = names.length > 11 ? 92 : 112, wide = names.length > 11 ? 6 : 5, step = (430 - size) / (wide - 1), rows = [];
+    for (let i = 0, r = 0; i < names.length; r++) { const n = wide - r % 2; rows.push(names.slice(i, i + n)); i += n; }
+    const item = (name, x, y) => ICONS.of(name).replace("<svg ", `<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${size}" height="${size}" `);
+    // 뒤쪽 윗줄부터 그려 아랫줄이 앞에 오게 함
+    const pile = rows.map((l, r) => l.map((n, i) => `<g class="${held && !held.includes(n) ? "haulin" : ""}">${item(n, 51 + (r % 2 ? step / 2 : 0) + i * step + (r || l.length === wide ? 0 : (wide - l.length) * step / 2), 236 - size - r * size * .56 - 6)}</g>`).join("")).reverse().join("");
+    const weave = Array.from({ length: 11 }, (_, i) => line(`M${66 + i * 40} 238v32`, "#b98552", 6)).join("");
+    document.getElementById("crates").innerHTML = pile + p("M36 216h460l-14 60a10 10 0 0 1-10 8H60a10 10 0 0 1-10-8z", "#dcab74") + weave + line("M52 254h428", "#c4915d", 6) + `<rect x="28" y="208" width="476" height="22" rx="11" fill="#c4915d"/>`;
+    held = names.slice();
+  }
+  const haul = kind => { document.getElementById("crates").innerHTML = LOADS[kind]; };
+
+  return { cargo, haul, basket, weather, place, WEATHER, season };
 })();

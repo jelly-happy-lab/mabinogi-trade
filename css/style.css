@@ -81,6 +81,13 @@ nav a[aria-current] { font-weight: 700; box-shadow: inset 0 -3px 0 var(--ink); }
 .leg.off { animation-direction: alternate-reverse; }
 .wheel { transform-origin: center; animation: roll 5s linear infinite; }
 .puff { animation: puff 9s ease-in-out infinite alternate; }
+.haulin, .twinkle, .gavel { transform-box: fill-box; }
+.haulin { animation: haulin .6s cubic-bezier(.3, 1.4, .6, 1) both; }
+.twinkle { transform-origin: center; animation: twinkle 3.2s ease-in-out infinite; }
+.gavel { transform-origin: 100% 60%; animation: gavel 6s ease-in infinite; }
+@keyframes haulin { from { transform: translateY(-150px); opacity: 0; } }
+@keyframes twinkle { 0%, 55%, 100% { transform: scale(0); } 75% { transform: scale(1); } }
+@keyframes gavel { 0%, 84%, 100% { transform: rotate(0); } 90% { transform: rotate(12deg); } 94% { transform: rotate(-4deg); } }
 @keyframes bob { to { transform: translateY(-5px); } }
 @keyframes nod { from { transform: rotate(-1.5deg); } to { transform: rotate(2deg); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }

@@ -255,7 +255,7 @@
   document.addEventListener("pointerdown", () => document.body.classList.remove("keys"));
   new ResizeObserver(() => document.documentElement.style.setProperty("--top", $("strip").offsetHeight + "px")).observe($("strip"));
 
-  SCENE.place("pera");
+  SCENE.haul("auction"); SCENE.place("pera");
   // 물물교역 페이지에서 고른 날씨를 따라감
   let sky = "";
   try { sky = JSON.parse(A.load("mabi-trade-v1")).top.weather || ""; } catch (e) { sky = ""; }

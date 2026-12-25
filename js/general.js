@@ -185,7 +185,7 @@
     document.querySelector(`[data-open="${name}"]`).scrollIntoView({ block: "center" });
   };
   new ResizeObserver(() => document.documentElement.style.setProperty("--top", $("strip").offsetHeight + "px")).observe($("strip"));
-  SCENE.place("oasis"); SCENE.weather((trade.top || {}).weather || "");
+  SCENE.haul("limited"); SCENE.place("oasis"); SCENE.weather((trade.top || {}).weather || "");
   buildSet(); draw(); tick(); setInterval(tick, 1000);
   const first = decodeURIComponent(location.hash.slice(2)); if (first) window.QUICK_GO(first);
 })();

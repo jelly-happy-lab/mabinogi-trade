@@ -35,7 +35,7 @@
   function draw() {
     const at = now(), rows = list(at, S.view === "fav"), box = $("rare"), key = JSON.stringify([rows.map(x => [x.r.name, x.open]), S, need]);
     if (key !== drawn) {
-      drawn = key;
+      drawn = key; SCENE.basket(S.pick);
       const el = document.activeElement, back = el && box.contains(el) ? el.dataset.rare : null;
       const row = x => { const r = x.r, parts = r.to < r.from ? [[r.from, 24], [0, r.to]] : [[r.from, r.to]];
         return `<li class="${x.open ? "open" : ""}"><label class="tick"><input type="checkbox" data-rare="${r.name}"${S.pick.includes(r.name) ? " checked" : ""} aria-label="${r.name} 즐겨찾기"><i class="pic">${ICONS.of(r.name)}</i></label>
