@@ -88,12 +88,14 @@
   let small = null;
   async function openSmall() {
     if (small) return small.focus();
-    try { small = await documentPictureInPicture.requestWindow({ width: 300, height: 330 }); } catch (e) { return; }
+    // 높이는 지금 보여 줄 줄 수에 맞춤 (한 줄 43, 시계와 제목 112)
+    const l = list(now(), S.pick.length > 0), lines = l.filter(x => x.open).length + Math.min(3, l.filter(x => !x.open).length);
+    try { small = await documentPictureInPicture.requestWindow({ width: 300, height: 112 + 43 * lines }); } catch (e) { return; }
     const d = small.document, st = d.createElement("style");
-    st.textContent = `body{margin:0;padding:12px 14px;font:14px/1.35 Pretendard,"Malgun Gothic",sans-serif;color:#43285f;background:#fff}p{margin:0 0 8px;font-size:13px;color:#75668a}p b{font-size:19px;color:#43285f;margin-left:4px}h1{margin:10px 0 2px;font-size:12px;color:#75668a}ol{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:4px 0}svg{width:24px;height:24px;display:block}small{display:block;font-size:12px;color:#75668a}li>b{font-variant-numeric:tabular-nums}.open b{color:#d6336c}`;
+    st.textContent = `html{scrollbar-width:none}body{margin:0;padding:12px 14px;font:14px/1.35 Pretendard,"Malgun Gothic",sans-serif;color:#43285f;background:#fff}p{margin:0 0 8px;font-size:13px;color:#75668a}p b{font-size:19px;color:#43285f;margin-left:4px}h1{margin:10px 0 2px;font-size:12px;color:#75668a}ol{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:4px 0}svg{width:24px;height:24px;display:block}small{display:block;font-size:12px;color:#75668a}li>b{font-variant-numeric:tabular-nums}.open b{color:#d6336c}`;
     d.head.append(st); d.title = "희귀 채집물";
     const paint = () => {
-      const at = now(), l = list(at, S.pick.length > 0), li = x => `<li class="${x.open ? "open" : ""}">${ICONS.of(x.r.name)}<span>${x.r.name}<small>${x.r.place}</small></span><b>${minSec(x.wait)}</b></li>`, on = l.filter(x => x.open), next = l.filter(x => !x.open).slice(0, 3);
+      const at = now(), l = list(at, S.pick.length > 0), li = x => `<li class="${x.open ? "open" : ""}">${ICONS.of(x.r.name)}<span>${x.r.name}<small>${x.r.place}, ${x.open ? x.r.to + "시까지" : x.r.from + "시부터"}</small></span><b>${minSec(x.wait)}</b></li>`, on = l.filter(x => x.open), next = l.filter(x => !x.open).slice(0, 3);
       d.body.innerHTML = `<p>에린 <b>${timeText(at)}</b></p>${on.length ? `<h1>지금 (남은 시간)</h1><ol>${on.map(li).join("")}</ol>` : ""}${next.length ? `<h1>다음 (시작까지)</h1><ol>${next.map(li).join("")}</ol>` : ""}`;
     };
     paint(); small.setInterval(paint, 1000);
