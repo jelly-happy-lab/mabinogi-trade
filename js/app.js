@@ -26,7 +26,7 @@
     qty: {},   // 실을 개수
     hand: {},  // 실을 개수를 직접 정한 교역소. 여기에 없으면 정한 순서로 저절로 채움
     have: {},  // 가진 재료 개수
-    gather: { pick: [], only: false, clock: null }, // 희귀 채집물: 고른 것, 고른 것만 보기, 게임 시계와의 차이(에린 분)
+    gather: { pick: [], only: false, clock: null, sound: false }, // 희귀 채집물: 고른 것, 고른 것만 보기, 게임 시계와의 차이(에린 분), 열릴 때 소리
     // tab: 보고 있는 화면. scope: load 이번 적재, week 남은 횟수 전체. view: 묶는 기준. pick: 골라 보는 묶음. week: 남은 횟수를 적은 주. base: 기본값을 바꾼 차례. sell: 목적지 비교에서 고른 교역품
     prep: { tab: "prep", scope: "load", view: "skill", pick: "", week: null, base: 2, sell: "", show: "all" } // show: 재료 준비에서 all 전체, todo 남은 재료, now 지금 제작 가능
   });
@@ -614,16 +614,51 @@
           <div class="day"><span>${parts.map(([a, b]) => `<i style="left:${a / 24 * 100}%;width:${(b - a) / 24 * 100}%"></i>`).join("")}<u></u></span><small>${String(r.from).padStart(2, "0")}:00 ~ ${String(r.to).padStart(2, "0")}:00</small></div>
           <div class="left"><b data-wait="${r.name}"></b><small>${x.open ? "남음" : "뒤 시작"}</small></div></li>`; };
       const group = (title, l) => l.length ? `<h3>${title}</h3><ol class="rare">${l.map(row).join("")}</ol>` : "";
-      box.innerHTML = `<div class="clock"><p>에린 시간 <b id="erinn"></b></p><div class="sync"><span>게임 시계와 맞추기</span><button type="button" data-sync="-1" aria-label="에린 1분 늦추기">${minus}</button><button type="button" data-sync="1" aria-label="에린 1분 당기기">${plus}</button></div></div>
+      box.innerHTML = `<div class="clock"><p>에린 시간 <b id="erinn"></b></p><div class="sound"><label class="tick"><input type="checkbox" data-sound${S.gather.sound ? " checked" : ""}>열릴 때 소리</label><button type="button" data-act="ring">들어 보기</button></div><div class="sync"><span>게임 시계와 맞추기</span><button type="button" data-sync="-1" aria-label="에린 1분 늦추기">${minus}</button><button type="button" data-sync="1" aria-label="에린 1분 당기기">${plus}</button></div></div>
+        <p class="hint" id="soundMsg" role="status"></p>
         <div class="prephead"><p class="hint">남은 시간은 실제 시간이에요. 체크한 것만 모아 볼 수 있어요.</p>${segs("rareonly", "보기", [["", "전체"], ["1", "고른 것만"]], only ? "1" : "")}</div>
         ${group("지금 채집 가능", list.filter(x => x.open)) || `<h3>지금 채집 가능</h3><p class="hint">지금은 없어요.</p>`}${group("다음 순서", list.filter(x => !x.open))}
         <p class="hint">시간은 게임 생활 가이드, 위치는 유저 정보예요. 채집 스킬에 맞는 특화 전문 효과를 배워야 채집할 수 있어요.</p>`;
       if (back) { const same = [...box.querySelectorAll("input, button")].find(e => JSON.stringify({ ...e.dataset }) === JSON.stringify({ ...back })); if (same) same.focus({ preventScroll: true }); }
     }
     $("erinn").textContent = erinnText(at);
+    const say = !S.gather.sound ? "" : !S.gather.pick.length ? "소리로 알려 줄 채집물을 아래에서 체크해 주세요." : audio && audio.state === "running" ? `체크한 ${S.gather.pick.length}종이 열릴 때 소리가 나요. 이 페이지를 닫으면 울리지 않아요.` : "브라우저 규칙 때문에 화면을 한 번 눌러야 소리가 나요.";
+    if ($("soundMsg").textContent !== say) $("soundMsg").textContent = say;
     box.style.setProperty("--now", (at / 1440 * 100).toFixed(2) + "%");
     list.forEach(x => { const e = box.querySelector(`[data-wait="${x.r.name}"]`); if (e) e.textContent = minSec(x.wait); });
   }
+  // 소리: 파일 없이 두 음을 이어서 냄. 브라우저는 화면을 한 번 누르기 전에는 소리를 막음
+  let audio = null, heard = null; // heard: 바로 전에 확인한 에린 시간. 그사이에 열린 것만 울림
+  function wake() {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return null;
+    audio = audio || new A();
+    return audio.state === "running" ? Promise.resolve() : audio.resume();
+  }
+  function ring() {
+    if (!audio || audio.state !== "running") return;
+    [[784, 0], [1175, .16], [784, .62], [1175, .78]].forEach(([hz, at]) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+      o.type = "sine"; o.frequency.value = hz;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.28, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + .5);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .52);
+    });
+  }
+  function listen() {
+    const at = erinnNow(), before = heard;
+    heard = at;
+    if (!S.gather.sound || before === null) return;
+    if (C.rareOpened(D.rare.filter(r => S.gather.pick.includes(r.name)), before, at).length) ring();
+  }
+  // 창이 가려지면 보통 타이머는 1분에 한 번으로 느려지므로, 느려지지 않는 별도 시계(Worker)로 1초마다 확인
+  try {
+    const beat = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 1000)"], { type: "text/javascript" })));
+    beat.onmessage = listen;
+    beat.onerror = () => setInterval(listen, 1000);
+  } catch (e) { setInterval(listen, 1000); }
+  document.addEventListener("pointerdown", () => { if (S.gather.sound) wake(); }, true);
+  document.addEventListener("keydown", () => { if (S.gather.sound) wake(); }, true);
+
   // 게임 위에 떠 있는 작은 창 (크롬, 엣지). 창 안의 시계로 움직여서 이 탭이 가려져도 멈추지 않음
   async function openSmall() {
     if (small) return small.focus();
@@ -817,7 +852,8 @@
     if (d.tab === "goods") refresh();
     if (d.tab) { S.prep.tab = d.tab; showTab(true); save(); document.querySelector(`[data-tab="${d.tab}"]`).focus({ preventScroll: true }); }
     if (d.act === "float") openSmall();
-    if (d.sync) { S.gather.clock = clockShift() + Number(d.sync); drawGather(); save(); }
+    if (d.act === "ring") { const w = wake(); if (w) w.then(ring); }
+    if (d.sync) { S.gather.clock = clockShift() + Number(d.sync); heard = null; drawGather(); save(); }
     if ("rareonly" in d) { S.gather.only = !!d.rareonly; drawGather(); save(); }
     if (d.show) { S.prep.show = d.show; refresh(); const same = document.querySelector(`[data-show="${d.show}"]`); if (same) same.focus({ preventScroll: true }); }
     if (d.makenow) return made(d.name, Number(d.makenow));
@@ -864,6 +900,7 @@
   document.addEventListener("input", e => {
     const el = e.target, { g, k, t, sell } = el.dataset;
     if (el.id === "makeQty") return;
+    if ("sound" in el.dataset) { S.gather.sound = el.checked; heard = null; drawGather(); save(); const w = el.checked && wake(); if (w) w.then(() => { ring(); drawGather(); }); return; }
     if (el.dataset.rare) { S.gather.pick = S.gather.pick.filter(n => n !== el.dataset.rare).concat(el.checked ? el.dataset.rare : []); drawGather(); return save(); }
     if (g === "have") forget();
     if (el.dataset.ready) {

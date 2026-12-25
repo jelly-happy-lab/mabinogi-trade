@@ -288,6 +288,9 @@ window.CALC = (function () {
     return { open, wait: (open ? len - past : 1440 - past) * 1.5 };
   }
 
+  // before 때는 닫혀 있었는데 at 에는 열린 채집물 이름 (둘 다 에린 분)
+  const rareOpened = (list, before, at) => list.filter(r => rareAt(r, at).open && !rareAt(r, before).open).map(r => r.name);
+
   // 한정품이 몇 번째로 입고된 때인지. 한국 시간 짝수 시마다 바뀜
   const restock = t => Math.floor((t + 9 * 36e5) / 72e5);
 
@@ -462,5 +465,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, erinn, rareAt, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, erinn, rareAt, rareOpened, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();
