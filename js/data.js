@@ -238,17 +238,44 @@ window.DATA = {
   // ===== 목적지 =====
   towns: ["티르 코네일", "던바튼", "반호르", "이멘 마하", "탈틴", "타라", "카브", "벨바스트", "켈라", "필리아", "코르", "발레스"],
 
-  // ===== 운송수단 (partner: false = 교역 파트너와 같이 못 씀) =====
+  // ===== 이동 시간 =====
+  /*
+    교역 중에는 마나터널을 탈 수 없어서 육로와 배만 있음
+    roads: [곳, 곳, 분]. land 별로 잰 사람이 탄 것의 빠르기(pace)가 다름. 우리 운송수단과 이동 속도에 맞춰 다시 계산함
+    출처: 유저가 잰 이동 시간 지도 (blog.ktuber.net/kurukuru550, 2022-07-25). 교역 세공 +20% 기준, 이리아는 부유선, 울라는 마차
+    울라는 일본 위키의 구간별 시간과도 1분 안팎으로 맞음. 스카하는 자료가 없음
+    ship: sail 타고 가는 분, wait 평균으로 기다리는 분, most 가장 오래 기다리는 분 (실제 시간)
+    pace 는 일본 위키의 속도 비율. 개썰매와 낙타가 지역에 따라 빨라지고 느려지는 것은 넣지 않음
+  */
+  travel: {
+    lands: [
+      { pace: 288, roads: [["페라", "칼리다", 4], ["칼리다", "얼음 다리", 4], ["발레스", "얼음 다리", 2], ["발레스", "셀라 항구", 3], ["얼음 다리", "코르", 3.5],
+        ["코르", "콘누스 다리", 3], ["콘누스 다리", "오아시스 갈림길", 2], ["오아시스 갈림길", "오아시스", 1], ["오아시스 갈림길", "필리아", 0.5],
+        ["필리아", "콘누스 갈림길", 2], ["콘누스 갈림길", "콘누스 항구", 1.5], ["콘누스 갈림길", "카루 갈림길", 1.5], ["카루 갈림길", "카루 숲", 3],
+        ["카루 갈림길", "라노 갈림길", 4], ["코르", "라노 갈림길", 6], ["라노 갈림길", "켈라", 2], ["켈라", "켈라 항구", 1]] },
+      { pace: 226, roads: [["티르 코네일", "두갈드 갈림길", 1], ["두갈드 갈림길", "던바튼", 2], ["두갈드 갈림길", "탈틴", 3.5], ["던바튼", "탈틴", 5], ["탈틴", "타라", 5], ["타라", "이멘 마하", 6],
+        ["이멘 마하", "던바튼", 3], ["던바튼", "카브", 1], ["던바튼", "가이레흐 갈림길", 1.5], ["이멘 마하", "가이레흐 갈림길", 4.5], ["가이레흐 갈림길", "반호르", 1.5], ["반호르", "케안 항구", 1.5]] }
+    ],
+    ships: [
+      { from: "셀라 항구", to: "케안 항구", sail: 3.75, wait: 3.65, most: 9, leave: [120, 390, 660, 930, 1200] },
+      { from: "콘누스 항구", to: "케안 항구", sail: 3.75, wait: 3.65, most: 9, leave: [120, 390, 660, 930, 1200] },
+      { from: "켈라 항구", to: "카브", sail: 3.75, wait: 3.65, most: 9, leave: [180, 450, 720, 990, 1260] },
+      { from: "카브", to: "벨바스트", sail: 2, wait: 3, most: 6 }
+    ],
+    extra: 5 // 교환하고 다음 교역소로 돌아오는 데 드는 분. 자료가 아니라 어림값이며 세부 설정에서 바꿀 수 있음
+  },
+
+  // ===== 운송수단 (partner: false = 교역 파트너와 같이 못 씀, pace: 빠르기) =====
   transports: [
-    { id: "alpaca",   name: "알파카 마차",      slots: 10, weight: 1100, partner: false },
-    { id: "loopy",    name: "루피 알파카 마차", slots: 10, weight: 1200, partner: false },
-    { id: "wagon",    name: "마차",             slots: 8,  weight: 900,  partner: true },
-    { id: "elephant", name: "코끼리",           slots: 7,  weight: 1700, partner: true },
-    { id: "sled",     name: "개썰매",           slots: 11, weight: 700,  partner: true },
-    { id: "camel",    name: "낙타",             slots: 7,  weight: 1400, partner: true },
-    { id: "boat",     name: "부유선",           slots: 8,  weight: 1200, partner: true },
-    { id: "cart",     name: "손수레",           slots: 6,  weight: 800,  partner: true },
-    { id: "pack",     name: "등짐",             slots: 4,  weight: 400,  partner: true }
+    { id: "alpaca", pace: 188,   name: "알파카 마차",      slots: 10, weight: 1100, partner: false },
+    { id: "loopy", pace: 188,    name: "루피 알파카 마차", slots: 10, weight: 1200, partner: false },
+    { id: "wagon", pace: 188,    name: "마차",             slots: 8,  weight: 900,  partner: true },
+    { id: "elephant", pace: 131, name: "코끼리",           slots: 7,  weight: 1700, partner: true },
+    { id: "sled", pace: 185,     name: "개썰매",           slots: 11, weight: 700,  partner: true },
+    { id: "camel", pace: 215,    name: "낙타",             slots: 7,  weight: 1400, partner: true },
+    { id: "boat", pace: 240,     name: "부유선",           slots: 8,  weight: 1200, partner: true },
+    { id: "cart", pace: 100,     name: "손수레",           slots: 6,  weight: 800,  partner: true },
+    { id: "pack", pace: 85,     name: "등짐",             slots: 4,  weight: 400,  partner: true }
   ],
   partners: [
     { id: "none",    name: "없음",        slots: 0, weight: 0 },

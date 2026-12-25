@@ -205,14 +205,46 @@ window.CALC = (function () {
   }
 
   /*
+    교역소에서 각 마을까지 가장 빠른 길. pct = 이동 속도 증가(%)
+    돌려주는 값: { 마을: { min 배를 평균만큼 기다릴 때, low 바로 탈 때, high 가장 오래 기다릴 때, ships [배] } }. 길을 모르는 교역소는 빈 값
+  */
+  function travel(data, from, pace, pct) {
+    const T = data.travel, next = {}, link = (a, b, w) => { (next[a] = next[a] || []).push({ to: b, ...w }); };
+    T.lands.forEach(l => l.roads.forEach(([a, b, m]) => { const min = m * l.pace / (pace * (1 + pct / 100)); link(a, b, { min }); link(b, a, { min }); }));
+    T.ships.forEach(s => [[s.from, s.to], [s.to, s.from]].forEach(([a, b]) => link(a, b, { min: s.sail + s.wait, ship: { ...s, from: a, to: b } })));
+    const best = {}, done = new Set();
+    if (!next[from]) return {};
+    best[from] = { min: 0, low: 0, high: 0, ships: [] };
+    for (;;) {
+      const at = Object.keys(best).filter(k => !done.has(k)).sort((a, b) => best[a].min - best[b].min)[0];
+      if (!at) break;
+      done.add(at);
+      next[at].forEach(e => {
+        const b = best[at], min = b.min + e.min, s = e.ship;
+        if (!best[e.to] || min < best[e.to].min) best[e.to] = { min, low: b.low + (s ? s.sail : e.min), high: b.high + (s ? s.sail + s.most : e.min), ships: s ? [...b.ships, s] : b.ships };
+      });
+    }
+    return Object.fromEntries(data.towns.filter(t => best[t]).map(t => [t, best[t]]));
+  }
+
+  // 배가 떠날 때까지 남은 초. 에린 1분 = 실제 1.5초
+  function sailsIn(ship, now) {
+    const at = now / 1500 % 1440;
+    return Math.round(Math.min(...ship.leave.map(l => (l - at + 1440) % 1440)) * 1.5);
+  }
+
+  /*
     목적지 추천: 교역품 전부의 시세를 아는 마을끼리만 견줌. 기본 목적지(base)의 시세도 모두 알아야 추천함
     일부만 입력했을 때 우연히 채워진 마을을 추천하지 않게 하려는 것. 추천할 수 없으면 null
     매월 바뀌는 6티어는 아직 시세가 하나도 없으면 빼고 견줌
+    minutes = 마을까지 걸리는 분을 돌려주는 함수. 넣으면 1분에 받는 두카트로 견줌. 시간을 모르는 교역소는 가장 많이 받는 곳
   */
-  function bestTown(data, items, priceAt, bonuses, base) {
+  function bestTown(data, items, priceAt, bonuses, base, minutes) {
     const known = items.filter(i => !i.season || data.towns.some(t => priceAt(t, i) !== null));
     const full = compare(data, known.map(item => ({ item, qty: item.limit })), priceAt, bonuses).filter(r => r.full);
-    return full.some(r => r.town === base) ? full[0].town : null;
+    if (!full.some(r => r.town === base)) return null;
+    if (!minutes || full.some(r => !(minutes(r.town) > 0))) return full[0].town;
+    return full.reduce((a, b) => b.ducats / minutes(b.town) > a.ducats / minutes(a.town) ? b : a).town;
   }
 
   // 게임 창에서 옮긴 글을 마을별 숫자로. "코르 1,234 시즌 두카트"처럼 마을 이름이 있으면 그 마을에, 숫자만 있으면 from 부터 차례대로
@@ -327,5 +359,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, bestTown, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, travel, sailsIn, bestTown, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

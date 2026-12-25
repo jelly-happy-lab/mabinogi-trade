@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>계산 검사</title>
 <style>body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:760px;margin:32px auto;padding:0 16px}.bad{color:#b3261e;font-weight:700}</style></head>
 <body><h1>계산 검사</h1><p id="total"></p><details id="all"><summary>검사 목록</summary><ol id="list"></ol></details>
-<script src="js/data.js?v=35"></script><script src="js/calc.js?v=35"></script><script src="js/auction.js?v=35"></script><script src="tools/collect-core.js?v=35"></script><script src="js/icons.js?v=35"></script>
+<script src="js/data.js?v=36"></script><script src="js/calc.js?v=36"></script><script src="js/auction.js?v=36"></script><script src="tools/collect-core.js?v=36"></script><script src="js/icons.js?v=36"></script>
 <script>
 // 계산 규칙을 고친 뒤 이 페이지를 열어 모두 통과하는지 확인합니다.
 let ok = 0, bad = 0;
@@ -118,6 +118,16 @@ check("목적지 추천: 모두 입력하면 최고, 기본 목적지나 교역�
 const base2 = (t, i) => (D.townPrices[t] || {})[i.name] || null;
 check("기준 시세: 모르는 이름이 없고, 빈 칸도 없음", [Object.values(D.townPrices).flatMap(Object.keys).filter(n => !D.posts.some(x => C.itemsOf(D, x.id).some(i => i.name === n))), D.posts.flatMap(x => C.itemsOf(D, x.id)).flatMap(i => D.towns.filter(t => !base2(t, i)).map(t => i.name + " " + t))], [[], []]);
 check("새 6티어 시세가 없어도 나머지로 추천", C.bestTown(D, [...two2, { key: "c", name: "c", limit: 1, stack: 1, weight: 1, mats: {}, season: true }], (t, i) => (({ "코르": { a: 9, b: 9 }, "발레스": { a: 5, b: 5 } })[t] || {})[i.key] || null, noBonus, "발레스"), "코르");
+const tw = (p, pace, pct) => C.travel(D, p, pace, pct), near = (a, b) => Math.abs(a - b) < .06;
+check("이동 시간: 잰 사람과 같은 빠르기면 지도와 같음", [near(tw("페라", 288, 0)["발레스"].min, 10), near(tw("페라", 288, 0)["코르"].min, 11.5), near(tw("카루 숲", 288, 0)["필리아"].min, 6.5)], [true, true, true]);
+check("이동 시간: 두 배 빠르면 육로는 절반", near(tw("페라", 144, 100)["발레스"].min, 10) && near(tw("페라", 288, 100)["발레스"].min, 5), true);
+check("울라로 가는 길은 배를 한 번, 벨바스트는 두 번", [tw("페라", 188, 20)["티르 코네일"].ships.map(s => s.from), tw("페라", 188, 20)["벨바스트"].ships.length, tw("페라", 188, 20)["발레스"].ships.length], [["셀라 항구"], 2, 0]);
+check("배 대기: 짧을 때와 길 때 차이는 9분", near(tw("페라", 188, 20)["던바튼"].high - tw("페라", 188, 20)["던바튼"].low, 9), true);
+check("스카하는 이동 시간을 모름", tw("스카하", 188, 20), {});
+check("다음 출항: 에린 6:29에 6:30 배는 2초 뒤, 20:01이면 다음 날 2:00", [C.sailsIn(D.travel.ships[0], 389 * 1500), C.sailsIn(D.travel.ships[0], 1201 * 1500)], [2, 539]);
+{ const L = D.travel.ships[0].leave, g = L.map((v, i) => ((L[(i + 1) % 5] - v + 1440) % 1440) * .025), w = g.reduce((n, x) => n + x * x, 0) / 2 / 36; check("평균 대기 시간은 시간표에서 나온 값", [near(w, D.travel.ships[0].wait), Math.max(...g)], [true, 9]); }
+check("시간 대비 추천: 조금 비싸도 훨씬 멀면 가까운 곳", [C.bestTown(D, two2, (t, i) => (({ "코르": { a: 9, b: 9 }, "발레스": { a: 8, b: 8 } })[t] || {})[i.key] || null, noBonus, "발레스", t => t === "코르" ? 20 : 10), C.bestTown(D, two2, (t, i) => (({ "코르": { a: 9, b: 9 }, "발레스": { a: 8, b: 8 } })[t] || {})[i.key] || null, noBonus, "발레스", () => 0)], ["발레스", "코르"]);
+window.trips = D.posts.map(x => { const w = tw(x.name, 188, 20), L = C.itemsOf(D, x.id).map(item => ({ item, qty: item.limit })); return [x.name, C.compare(D, L, base2, noBonus).filter(r => r.full && w[r.town]).map(r => [r.town, Math.round(w[r.town].min), Math.round(r.ducats / (w[r.town].min + 5))]).sort((a, b) => b[2] - a[2]).map(r => r.join(" "))]; });
 window.best = D.posts.map(x => { const L = C.itemsOf(D, x.id).map(item => ({ item, qty: item.limit })); return [x.name, C.compare(D, L, base2, noBonus).filter(r => r.full).map(r => r.town + " " + Math.round(r.ducats))]; });
 check("시세 붙여 넣기: 마을 이름이 있으면 그 마을에", C.readTowns(D, "코르 1,234 시즌 두카트\n이멘마하 99", "티르 코네일"), { "코르": 1234, "이멘 마하": 99 });
 check("시세 붙여 넣기: 숫자만 있으면 그 칸부터 차례대로", C.readTowns(D, "10\n2,000\n30", "코르"), { "코르": 10, "발레스": 2000 });

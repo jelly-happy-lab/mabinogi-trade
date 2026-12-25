@@ -34,21 +34,24 @@ window.SCENE = (function () {
   }
 
   /*
-    날씨: "" 계절 따라, clear 맑음, snow 눈, petal 꽃비
+    날씨: "" 계절 따라, clear 맑음 (파란 잎사귀와 나비), snow 눈, petal 꽃비
     계절 따라: 12~2월은 눈, 3~5월은 꽃비, 나머지는 맑음
   */
   const WEATHER = [["", "계절 따라"], ["clear", "맑음"], ["snow", "눈"], ["petal", "꽃비"]];
   const season = month => [11, 0, 1].includes(month) ? "snow" : [2, 3, 4].includes(month) ? "petal" : "clear";
 
-  // 눈송이와 꽃잎은 매번 같은 자리에서 시작하도록 순서대로 정함
+  // 맑은 날의 나비. 날개 두 장을 접었다 폄. 글씨가 있는 왼쪽 위는 피함
+  const fly = (i, c) => `<b style="left:${[66, 30, 82, 6][i]}%;top:${[13, 60, 27, 66][i]}%;animation-duration:${[19, 24, 21, 27][i]}s;animation-delay:-${i * 6}s"><svg viewBox="-16 -13 32 26" width="${[26, 20, 22, 18][i]}">${[1, -1].map(d => `<g transform="scale(${d} 1)"><g class="wing"><path fill="${c}" d="M1 0C3-12 15-14 15-6 15 0 7 2 1 1z"/><path fill="${c}" opacity=".75" d="M1 1c7 0 11 3 9 8-3 4-8 0-9-6z"/></g></g>`).join("")}<path stroke="#43285f" stroke-width="1.800" stroke-linecap="round" d="M0-5V6"/></svg></b>`;
+
+  // 눈송이, 꽃잎, 잎사귀는 매번 같은 자리에서 시작하도록 순서대로 정함
   function weather(choice) {
-    const now = choice || season(new Date().getMonth()), petal = now === "petal";
+    const now = choice || season(new Date().getMonth()), leaf = now !== "snow", box = document.getElementById("snow"), blue = ["#8db4ee", "#a9c9f6", "#7fa3e0"];
     document.body.classList.toggle("winter", now === "snow");
-    document.getElementById("snow").className = now;
-    document.getElementById("snow").innerHTML = now === "clear" ? "" : Array.from({ length: petal ? 34 : 60 }, (_, i) => {
-      const size = petal ? 9 + i % 3 * 3 : 3 + i % 4 * 2, time = 9 + i % 8;
-      return `<i style="left:${(i * 37 + 5) % 104 - 4}%;--rest:${(i * 53) % 95}%;--turn:${(i * 67) % 360}deg;width:${size}px;height:${petal ? size * .72 : size}px;animation-duration:${time}s;animation-delay:-${(i * 2.3) % time}s"></i>`;
-    }).join("");
+    box.className = now;
+    box.innerHTML = Array.from({ length: { snow: 60, petal: 34, clear: 16 }[now] }, (_, i) => {
+      const size = now === "clear" ? 12 + i % 3 * 3 : leaf ? 9 + i % 3 * 3 : 3 + i % 4 * 2, time = (now === "clear" ? 14 : 9) + i % 8;
+      return `<i style="left:${(i * 37 + 5) % 104 - 4}%;--rest:${(i * 53) % 95}%;--turn:${(i * 67) % 360}deg;width:${size}px;height:${leaf ? size * (now === "clear" ? .55 : .72) : size}px;${now === "clear" ? `background:${blue[i % 3]};` : ""}animation-duration:${time}s;animation-delay:-${(i * 2.3) % time}s"></i>`;
+    }).join("") + (now === "clear" ? ["#7ea6ea", "#b79be6", "#8fb8f2", "#f4a6c4"].map((c, i) => fly(i, c)).join("") : "");
   }
 
   // boxes = [{ tier, count }] 한 칸에 하나씩. slots = 최대 칸 수

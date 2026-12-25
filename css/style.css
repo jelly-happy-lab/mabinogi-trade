@@ -48,7 +48,10 @@ nav a[aria-current] { font-weight: 700; box-shadow: inset 0 -3px 0 var(--ink); }
 .cap { opacity: 0; transition: opacity .8s; }
 .winter .cap { opacity: 1; }
 #snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; opacity: .85; animation: drop linear infinite; }
-#snow.petal i { border-radius: 90% 10% 90% 10%; background: #ffb3c7; opacity: .9; animation-name: flutterdown; }
+#snow.petal i, #snow.clear i { border-radius: 90% 10% 90% 10%; background: #ffb3c7; opacity: .9; animation-name: flutterdown; }
+#snow b { position: absolute; animation: roam 20s ease-in-out infinite; } #snow b svg { display: block; overflow: visible; } #snow .wing { animation: wing .5s ease-in-out infinite alternate; }
+@keyframes wing { to { transform: scaleX(.35); } }
+@keyframes roam { 25% { transform: translate(90px, -46px) rotate(14deg); } 50% { transform: translate(170px, 18px) rotate(-8deg); } 75% { transform: translate(70px, 44px) rotate(-16deg); } }
 @keyframes flutterdown { from { transform: rotate(var(--turn)); } 50% { transform: translate(70px, 380px) rotate(calc(var(--turn) + 200deg)); } to { transform: translate(30px, 760px) rotate(calc(var(--turn) + 420deg)); } }
 
 #scene { overflow: hidden; }
@@ -187,11 +190,11 @@ button:disabled { opacity: .45; cursor: default; }
 #rank .group { margin-top: 14px; }
 .best { margin: 10px 0 4px; font-size: 16px; } .best b { font-weight: 800; }
 .rank { list-style: none; margin: 6px 0 0; padding: 0; }
-.rank li { display: grid; grid-template-columns: 110px 1fr 130px 92px; align-items: center; gap: 14px; min-height: 40px; border-bottom: 1px solid var(--line); }
+.rank li { display: grid; grid-template-columns: 110px 1fr 120px 96px 92px; align-items: center; gap: 14px; min-height: 40px; border-bottom: 1px solid var(--line); }
 .rank .bar { height: 10px; border-radius: 5px; background: var(--field); overflow: hidden; } .rank .bar i { display: block; height: 100%; border-radius: 5px; background: #cdb6e2; }
 .rank li:first-child:not(.part) .bar i { background: var(--pick); } .rank .sum { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .rank .part { color: var(--soft); } .rank .part .sum { font-weight: 500; font-size: 13px; } .rank em { font-style: normal; font-weight: 700; font-size: 13px; padding: 0 6px; } .rank button { font-size: 13px; } .rank em, .rank button { justify-self: center; }
-.rank .on { background: var(--panel); }
+.rank .on { background: var(--panel); } .rank .trip { text-align: right; color: var(--soft); font-size: 13.500px; font-variant-numeric: tabular-nums; }
 .towns { margin-top: 0; padding: 16px 18px 20px; border-radius: 14px; background: var(--panel); } .now { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; } .now b { font-size: 18px; font-weight: 800; } .now .pic { margin: 0; background: #fff !important; } .now button { margin-left: auto; font-size: 13px; }
 .towngrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 10px 16px; } .towngrid input { text-align: right; }
 
@@ -324,7 +327,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px
   .group th { display: block; position: static; } .group b { white-space: nowrap; }
   .group div:has(.acts) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } .group [data-fit] { order: 3; width: 100%; } 
   #tabs { gap: 14px; } #tabs button { padding-inline: 0; font-size: 14px; }
-  .rank li { grid-template-columns: 74px 1fr 84px 74px; gap: 8px; } .rank em, .rank button { padding: 0; font-size: 12.500px; } .rank .sum { font-size: 14px; }
+  .rank li { grid-template-columns: 72px 1fr 78px 74px; gap: 2px 8px; padding: 6px 0; } .rank .trip { grid-column: 3; grid-row: 2; font-size: 12.500px; } .rank em, .rank button { grid-column: 4; grid-row: 1; } .rank em, .rank button { padding: 0; font-size: 12.500px; } .rank .sum { font-size: 14px; }
   .towns { padding: 14px; } .towngrid { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, auto); }
   .compact #hero { height: 150px; } .compact .walker { width: 170px; } .compact .land { left: -520px; }
   .market .kind { display: none; } .market .cnt { width: 60px; } .market .num:not(.cnt) { width: 112px; } .market th.num, .market td.num { padding-right: 6px; } .market.gear .num:not(.cnt) { width: 104px; } .market.gear .cnt { width: 46px; }

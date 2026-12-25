@@ -10,7 +10,7 @@
 
   // ---------- 저장 ----------
   const defaults = () => ({
-    top: { dest: "auto", grade: "ok", rate: null, minutes: null, weather: "",
+    top: { dest: "auto", extra: null, grade: "ok", rate: null, minutes: null, weather: "",
       supply: "own", fill: "tier" }, // supply: 재료 조달 (own 직접 준비, mix 싼 쪽, buy 모두 구매), fill: 채우는 순서 (tier 상위 티어부터, profit 최대 이익)
     go: { pera: true, calida: true, karu: true, oasis: true, scathach: false }, // 일주일에 한 번씩 가는 교역소
     load: { transport: "alpaca", partner: "none", grandmaster: true, cover: false, extraSlots: null, extraWeight: null },
@@ -76,11 +76,16 @@
   const qtyOf = i => S.qty[i.key] || 0;
   /*
     그 교역소의 짐을 팔 곳. 교역소마다 정한 곳 > 첫 화면의 목적지 > 자동 추천
-    자동 추천: 마을별 시세(오늘 넣은 값, 없으면 기준 시세)로 이번 주 교역품을 다 팔았을 때 가장 많이 받는 곳. 시세가 모자라면 보통 가장 비싼 발레스
+    자동 추천은 두 가지. auto 시간 대비(1분에 받는 두카트), max 최고가
+    최고가: 마을별 시세(오늘 넣은 값, 없으면 기준 시세)로 이번 주 교역품을 다 팔았을 때 가장 많이 받는 곳. 시세가 모자라면 보통 가장 비싼 발레스
   */
   const FAR = "발레스";
-  const bestTown = post => C.bestTown(D, C.itemsOf(D, post), townPrice, bonuses(), FAR);
-  const destOf = post => S.towns[post] || (S.top.dest === "auto" ? bestTown(post) || FAR : S.top.dest);
+  const batchim = w => (w.charCodeAt(w.length - 1) - 0xac00) % 28 > 0; // 받침이 있는지
+  const AUTO = { auto: "시간 대비", max: "최고가" };
+  const wayTo = post => C.travel(D, D.posts.find(p => p.id === post).name, D.transports.find(t => t.id === S.load.transport).pace, C.speed(D, S.speed));
+  const extraMin = () => S.top.extra === null ? D.travel.extra : S.top.extra;
+  const bestTown = post => { const w = S.top.dest === "auto" ? wayTo(post) : null; return C.bestTown(D, C.itemsOf(D, post), townPrice, bonuses(), FAR, w && (t => w[t] ? w[t].min + extraMin() : 0)); };
+  const destOf = post => S.towns[post] || (AUTO[S.top.dest] ? bestTown(post) || FAR : S.top.dest);
   const typedAt = (town, i) => { const v = S.sell[town + "|" + i.key]; return v === undefined ? null : v; }; // 직접 넣은 판매 시세
   const sharedAt = (town, i) => (D.townPrices[town] || {})[i.name] || null; // 모두가 함께 쓰는 시세
   // 직접 넣은 시세는 하루 동안 먼저 씀. 하루가 지나면 함께 쓰는 기준 시세가 있을 때 그것으로 돌아감
@@ -144,7 +149,7 @@
       + card("파트너", `<b id="alone" hidden>알파카는 혼자 가요</b>` + select("load", "partner", D.partners.map(p => [p.id, p.name]), "파트너"))
       + `<label class="card tickcard"><span>그랜드마스터 상인</span><b><input type="checkbox" data-g="load" data-k="grandmaster"${S.load.grandmaster ? " checked" : ""}>+1칸, +100</b></label>`
       + card(`보증서 <i id="guaranteeText"></i>`, select("bonus", "guarantee", D.guarantees.map(g => [g.id, g.name]), "보증서"))
-      + card(`목적지 <i id="destText"></i>`, select("top", "dest", [["auto", "자동 추천"], ...D.towns.map(t => [t, t])], "판매할 목적지"))
+      + card(`목적지 <i id="destText"></i>`, select("top", "dest", [["auto", "시간 대비 추천"], ["max", "최고가 추천"], ...D.towns.map(t => [t, t])], "판매할 목적지"))
       + card("재료 조달", select("top", "supply", [["own", "직접 준비"], ["mix", "최저가 추천"], ["buy", "모두 구매"]], "재료 조달"))
       + card("채우는 순서", select("top", "fill", [["tier", "상위 티어부터"], ["profit", "최대 이익"]], "짐을 채우는 순서"))
       + card("날씨", select("top", "weather", SCENE.WEATHER, "첫 화면 날씨"));
@@ -174,10 +179,11 @@
       <div class="fields">
         ${field("교역 의상 세공 효과 (%)", num("speed", "outfit", "교역 의상 세공 이동 속도 퍼센트", 100))}
         ${field("시즌 교역 등급", select("top", "grade", [["low", "실버5 미만"], ["ok", "실버5 이상"]], "시즌 교역 등급"))}
+        ${field(`교환과 복귀 시간 (분, 기본 ${D.travel.extra})`, num("top", "extra", "교환하고 다음 교역소로 돌아오는 시간", 60))}
         ${field("교역 소요 시간 (분)", num("top", "minutes", "한 번 교역에 걸린 시간"))}
       </div>
       <div class="checks">${check("speed", "robe", `알파카 로브 (+${D.robeSpeed}%)`)}${D.speedBuffs.map(b => check("speed", b.id, `${b.name} (+${b.pct}%)`)).join("")}</div>
-      <p class="hint">이동 속도 <b id="speedOut"></b>. 의상 세공과 알파카 로브는 높은 쪽만 적용돼요.</p>`;
+      <p class="hint">이동 속도 <b id="speedOut"></b>. 의상 세공과 알파카 로브는 높은 쪽만 적용돼요. 이동 속도와 교환, 복귀 시간은 목적지의 시간 대비 추천에 반영돼요.</p>`;
     buildGuarantee();
   }
 
@@ -231,7 +237,7 @@
   // 직접 정하지 않은 교역소의 짐을 정한 순서로 채움. 시세나 설정이 바뀌면 다시 채움
   function autoFill() {
     const rate = S.top.rate === null ? D.assumedRate : S.top.rate, cap = C.capacity(D, S.load), ids = chosen().filter(id => !S.hand[id]);
-    const now = JSON.stringify([ids, S.top.dest, S.towns, S.top.rate, S.top.supply, S.top.fill, S.load, S.bonus, S.left, S.sell, S.prices, S.modes, S.rates]);
+    const now = JSON.stringify([ids, S.top.dest, S.top.extra, S.speed, S.towns, S.top.rate, S.top.supply, S.top.fill, S.load, S.bonus, S.left, S.sell, S.prices, S.modes, S.rates]);
     if (now === filled) return;
     filled = now;
     ids.forEach(id => {
@@ -283,7 +289,7 @@
     const gp = guaranteeCost(gid), g = D.guarantees.find(x => x.id === gid);
     $("capText").textContent = `${cap.slots}칸, ${fmt(cap.weight)}`;
     const to = [...new Set(chosen().map(destOf))];
-    $("destText").textContent = S.top.dest === "auto" && to.length ? to.length > 1 ? `${to.length}곳` : to[0] : "";
+    $("destText").textContent = AUTO[S.top.dest] && to.length ? to.length > 1 ? `${to.length}곳` : to[0] : "";
     $("guaranteeText").textContent = gid === "none" ? "" : `+${g.pct}%${gp === null ? "" : `, ${gp >= 1e4 ? fmt(gp / 1e4) + "만" : fmt(gp)}골드`}`;
     // 한 번에 교역소 한 곳의 물품만 싣고 가서 팜. 보증서도 한 번에 하나씩 씀
     const loads = chosen().map(id => { const list = L.filter(l => l.item.post === id); return { id, list, sum: C.summary(D, list, M, bonuses(), { rate: S.top.rate, guaranteePrice: gp }) }; });
@@ -293,7 +299,7 @@
     const over = loads.filter(l => l.over).map(l => l.list[0].item.postName);
     loads.forEach(l => {
       const e = document.querySelector(`[data-fit="${l.id}"]`), way = D.posts.find(x => x.id === l.id).tunnel;
-      if (e) { e.textContent = `${fmt(l.sum.slots)} / ${fmt(cap.slots)}칸, 무게 ${fmt(l.sum.weight)} / ${fmt(cap.weight)}${way ? `, 마나터널 ${way}` : ""}, ${destOf(l.id)}에 판매${S.towns[l.id] || S.top.dest !== "auto" ? "" : bestTown(l.id) ? " (시세 추천)" : ""}`; e.className = l.over ? "loss" : ""; }
+      if (e) { e.textContent = `${fmt(l.sum.slots)} / ${fmt(cap.slots)}칸, 무게 ${fmt(l.sum.weight)} / ${fmt(cap.weight)}${way ? `, 마나터널 ${way}` : ""}, ${destOf(l.id)}에 판매${wayTo(l.id)[destOf(l.id)] ? `, 이동 약 ${Math.round(wayTo(l.id)[destOf(l.id)].min)}분` : ""}${S.towns[l.id] || !AUTO[S.top.dest] || !bestTown(l.id) ? "" : ` (${AUTO[S.top.dest]} 추천)`}`; e.className = l.over ? "loss" : ""; }
       const b = document.querySelector(`[data-done="${l.id}"]`); if (b) b.disabled = !l.sum.count;
     });
     const errors = [];
@@ -536,11 +542,22 @@
       const head = `<div class="group at-${id}"><div><i class="mark">${ICONS.post(id)}</i><b>${name}</b><span>${at ? `${new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })} 입력` : D.townPricesDate ? `${D.townPricesDate} 기준 시세` : ""}</span></div></div>`;
       if (!best.total) return head + `<p class="hint">적재한 교역품이 없어요.</p>`;
       if (!some.length) return head + `<p class="hint">적재한 교역품 ${best.total}종의 마을별 시세를 입력하면 순위가 표시돼요.</p>`;
+      const way = wayTo(id), mins = r => way[r.town] ? way[r.town].min : null, rate = r => r.ducats / (mins(r) + extraMin()), timed = full.length && full.every(r => mins(r) !== null);
+      if (timed && S.top.dest !== "max") { full.sort((a, b) => rate(b) - rate(a)); some.sort((a, b) => b.full - a.full || (a.full ? rate(b) - rate(a) : b.have - a.have)); }
+      const first = full[0], rich = full.reduce((a, b) => b.ducats > a.ducats ? b : a, full[0]), size = r => timed && S.top.dest !== "max" ? rate(r) / rate(first) : r.ducats / best.ducats, gap = timed && rich !== first ? Math.round(mins(rich) - mins(first)) : 0;
+      const ship = timed && way[first.town].ships[0];
+      const lead = !full.length ? "" : timed ? `<b>${first.town}</b>까지 약 <b>${Math.round(mins(first))}분</b>, <b>${fmt(first.ducats)}두카트</b>, 골드 ${fmt(first.gold)}. ${rich !== first ? `가장 비싼 ${rich.town}${batchim(rich.town) ? "은" : "는"} ${fmt(rich.ducats - first.ducats)}두카트 높지만 ${gap > 0 ? `약 ${gap}분 더 걸려요.` : "시간 대비로는 낮아요."}` : S.top.dest === "max" ? "가장 비싼 곳이에요." : "시간 대비로도, 시세로도 가장 좋아요."}${ship ? `<br>${ship.from}에서 ${ship.to}행 배를 타요.${ship.leave ? ` 다음 출항까지 <span data-sail="${D.travel.ships.findIndex(x => x.leave && (x.from === ship.from || x.to === ship.from))}"></span>` : ""}` : ""}` : `<b>${best.town}</b> 판매 시 <b>${fmt(best.ducats)}두카트</b>, 골드 ${fmt(best.gold)}. 이동 시간 자료가 없어 시세만 비교했어요.`;
       const lack = L.filter(l => l.qty > 0 && !D.towns.some(t => townPrice(t, l.item) !== null)).map(l => l.item.name);
-      return head + (full.length ? `<p class="best"><b>${best.town}</b> 판매 시 <b>${fmt(best.ducats)}두카트</b>, 골드 ${fmt(best.gold)}${full.length > 1 ? `. 2위 ${full[1].town}보다 ${fmt(best.ducats - full[1].ducats)}두카트 높아요.` : ""}</p>` : `<p class="hint">시세를 더 입력하면 순위가 표시돼요${lack.length ? ". 미입력: " + names3(lack) : ""}</p>`)
-        + `<ol class="rank">${some.map(r => `<li class="${r.town === here ? "on" : ""}${r.full ? "" : " part"}"><b>${r.town}</b><span class="bar"><i style="width:${r.full ? Math.max(4, r.ducats / best.ducats * 100).toFixed(1) : 0}%"></i></span><span class="sum">${r.full ? fmt(r.ducats) : `${r.have} / ${r.total}종 입력`}</span>${r.town === here ? `<em>목적지</em>` : r.full ? `<button type="button" class="text" data-settown="${id}|${r.town}">목적지로 지정</button>` : "<em></em>"}</li>`).join("")}</ol>`;
-    }).join("");
+      return head + (full.length ? `<p class="best">${lead}</p>` : `<p class="hint">시세를 더 입력하면 순위가 표시돼요${lack.length ? ". 미입력: " + names3(lack) : ""}</p>`)
+        + `<ol class="rank">${some.map(r => `<li class="${r.town === here ? "on" : ""}${r.full ? "" : " part"}"><b>${r.town}</b><span class="bar"><i style="width:${r.full ? Math.max(4, size(r) * 100).toFixed(1) : 0}%"></i></span><span class="sum">${r.full ? fmt(r.ducats) : `${r.have} / ${r.total}종 입력`}</span><span class="trip">${way[r.town] ? `${way[r.town].ships.length ? "배, " : ""}약 ${Math.round(way[r.town].min)}분` : ""}</span>${r.town === here ? `<em>목적지</em>` : r.full ? `<button type="button" class="text" data-settown="${id}|${r.town}">목적지로 지정</button>` : "<em></em>"}</li>`).join("")}</ol>`;
+    }).join("") + `<p class="hint">이동 시간은 유저가 잰 기록을 지금 운송수단과 이동 속도로 바꾼 어림값이에요. 배는 평균 대기 시간을 더했고, 최대 9분까지 기다릴 수 있어요. 순위에는 교환과 복귀 시간 ${extraMin()}분도 더해요.</p>`;
+    tickSail();
   }
+  // 배 출항까지 남은 시간. 목적지 비교를 보고 있을 때만 1초마다 바꿈
+  function tickSail() {
+    document.querySelectorAll("[data-sail]").forEach(e => { const n = C.sailsIn(D.travel.ships[e.dataset.sail], Date.now()); e.textContent = `${Math.floor(n / 60)}분 ${String(n % 60).padStart(2, "0")}초`; });
+  }
+  setInterval(tickSail, 1000);
   // 여러 칸을 한꺼번에 넣음
   function putSell(item, values) {
     Object.entries(values).forEach(([town, v]) => { S.sell[town + "|" + item.key] = v; });
