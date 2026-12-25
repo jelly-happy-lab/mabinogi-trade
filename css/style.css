@@ -403,3 +403,5 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px
   main table.prep tr:not(.group) { grid-template-columns: 58px auto auto 1fr; gap: 4px 9px; align-items: center; padding: 12px 0; } main table.prep td.num { white-space: nowrap; } main table.prep td[data-l="필요"] { grid-column: 2; } main table.prep td[data-l="부족"] { grid-column: 3; grid-row: 2; } main table.prep td[data-l="보유"] { grid-column: 4; grid-row: 2; justify-self: end; }
   main table.prep td[data-l]::before { display: inline; margin-right: 5px; font-size: 13px; } main table.prep td[data-l="보유"]::before, .prep td.wide, .prep .uses { display: none !important; } .step { grid-template-columns: 33px 42px 33px; } .step button { min-height: 38px; }
 }
+/* 작은 휴대폰: 메뉴 네 개와 검색이 한 줄에 들어가게 */
+@media (max-width: 379px) { .bar { gap: 6px 8px; } .bar h1 { font-size: 17px; } .bar nav { gap: 8px; } .bar nav a { font-size: 13px; } }

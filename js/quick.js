@@ -1,6 +1,6 @@
 /*
   [빠른 검색] 네 페이지에서 같이 씁니다. "/" 또는 Ctrl+K 로 열고, 화면, 교역소, 교역품, 재료, 경매장 아이템을 한 번에 찾습니다.
-  단축키: / 빠른 검색, 1 물물교역, 2 한정품, 3 채집, 4 경매장 (입력칸에 글자를 넣는 중에는 듣지 않음)
+  단축키: / 빠른 검색, 1 물물교역, 2 한정품, 3 희귀 채집, 4 경매장 (입력칸에 글자를 넣는 중에는 듣지 않음)
   고른 곳은 주소로 옮겨 감: index.html#/화면, #/goods/post/교역소, #/prep/mat/재료, auction.html#/아이템, general.html#/교역품, gather.html#/채집물
   같은 페이지 안에서는 그 페이지가 등록한 window.QUICK_GO(주소) 가 처리함
 */
@@ -11,8 +11,8 @@
 
   // 우리 쪽에서 찾을 것. { kind, name, note, icon, to }
   const list = [["goods", "교역품"], ["prep", "재료 준비"], ["mats", "재료 시세"], ["sell", "목적지 비교"], ["load", "세부 설정"]].map(([id, name]) => ({ kind: "화면", name, note: "물물교역", icon: "", to: "index.html#/" + id }));
-  list.push({ kind: "화면", name: "한정품", note: "교역", icon: "", to: "general.html" }, { kind: "화면", name: "채집", note: "희귀 채집물", icon: "", to: "gather.html" }, { kind: "화면", name: "경매장", note: "", icon: "", to: "auction.html" });
-  D.rare.forEach(r => list.push({ kind: "채집", name: r.name, note: r.place, icon: ICONS.of(r.name), to: "gather.html#/" + encodeURIComponent(r.name) }));
+  list.push({ kind: "화면", name: "한정품", note: "교역", icon: "", to: "general.html" }, { kind: "화면", name: "희귀 채집물", note: "", icon: "", to: "gather.html" }, { kind: "화면", name: "경매장", note: "", icon: "", to: "auction.html" });
+  D.rare.forEach(r => list.push({ kind: "희귀 채집", name: r.name, note: r.place, icon: ICONS.of(r.name), to: "gather.html#/" + encodeURIComponent(r.name) }));
   [...D.goods, ...D.party].forEach(g => list.push({ kind: g.party ? "상단교역" : g.limited ? "한정품" : "교역품", name: g.name, note: g.from, icon: "", to: "general.html#/" + encodeURIComponent(g.name) }));
   D.posts.forEach(p => {
     list.push({ kind: "교역소", name: p.name, note: "", icon: ICONS.post(p.id), to: "index.html#/goods/post/" + p.id });
@@ -25,7 +25,7 @@
 
   const box = document.createElement("dialog");
   box.id = "quick"; box.setAttribute("aria-label", "빠른 검색");
-  box.innerHTML = `<div class="ask">${glass}<input id="quickWord" autocomplete="off" enterkeyhint="go" placeholder="재료, 교역품, 경매장 아이템" aria-label="빠른 검색"></div><div id="quickList"></div><p class="keys"><kbd>/</kbd> 빠른 검색 <kbd>1</kbd> 물물교역 <kbd>2</kbd> 한정품 <kbd>3</kbd> 채집 <kbd>4</kbd> 경매장 <kbd>Esc</kbd> 닫기</p>`;
+  box.innerHTML = `<div class="ask">${glass}<input id="quickWord" autocomplete="off" enterkeyhint="go" placeholder="재료, 교역품, 경매장 아이템" aria-label="빠른 검색"></div><div id="quickList"></div><p class="keys"><kbd>/</kbd> 빠른 검색 <kbd>1</kbd> 물물교역 <kbd>2</kbd> 한정품 <kbd>3</kbd> 희귀 채집 <kbd>4</kbd> 경매장 <kbd>Esc</kbd> 닫기</p>`;
   document.body.append(box);
   const input = box.querySelector("input"), out = box.querySelector("#quickList");
   let hits = [], at = 0;
