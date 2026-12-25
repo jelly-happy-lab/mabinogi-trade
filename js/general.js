@@ -1,5 +1,5 @@
 /*
-  [일반교역] 교역품 하나를 가득 실었을 때 어디에 팔면 좋은지 비교합니다.
+  [한정품] 한정품을 가득 싣고 어디에 팔면 좋은지 비교합니다. 일반 교역품은 남는 칸을 채우거나 시즌 초에 등급을 올릴 때만 씁니다.
   - 기준 시세는 data.js 의 goods. 화면에서 고친 시세는 하루 동안 먼저 쓰고 그 뒤에는 기준 시세로 돌아감
   - 이동 속도, 교역 마스터리, 그랜드마스터 설정은 물물교역의 세부 설정을 따라감. 운송수단과 보증서는 여기서 따로 고름
 */
@@ -7,11 +7,12 @@
   const D = DATA, C = CALC, A = AUCTION, $ = id => document.getElementById(id), KEY = "mabi-general", DAY = 864e5;
   const fmt = n => Math.round(n).toLocaleString("ko-KR"), read = k => { try { return JSON.parse(A.load(k)) || {}; } catch (e) { return {}; } };
   const saved = read(KEY), trade = read("mabi-trade-v1");
-  const S = { transport: "alpaca", guarantee: "none", sort: "rate", pick: "", to: "", stock: true, route: ["코르", "필리아", "발레스", "켈라", "발레스"], price: {}, at: {}, ...saved };
-  if (!D.transports.some(t => t.id === S.transport)) S.transport = "alpaca";
+  const S = { v: 2, transport: "elephant", guarantee: "none", sort: "profit", pick: "limited", to: "", stock: true, route: ["코르", "필리아", "코르"], price: {}, at: {}, ...saved };
+  if (saved.v !== 2) Object.assign(S, { v: 2, transport: "elephant", sort: "profit", pick: "limited", to: "", route: ["코르", "필리아", "코르"] }); // 기본값을 한정품과 코끼리로 바꾸기 전에 저장한 것
+  if (!D.transports.some(t => t.id === S.transport)) S.transport = "elephant";
   if (!D.guarantees.some(g => g.id === S.guarantee)) S.guarantee = "none";
   Object.keys(S.price).forEach(k => { if (!(S.price[k] > 0) || Date.now() - (S.at[k] || 0) > DAY) { delete S.price[k]; delete S.at[k]; } });
-  if (!Array.isArray(S.route) || S.route.length < 2 || S.route.length > 7 || S.route.some(t => !D.towns.includes(t))) S.route = ["코르", "필리아", "발레스", "켈라", "발레스"];
+  if (!Array.isArray(S.route) || S.route.length < 2 || S.route.length > 7 || S.route.some(t => !D.towns.includes(t))) S.route = ["코르", "필리아", "코르"];
   const save = () => A.store(KEY, JSON.stringify(S));
 
   // 물물교역 설정. 아직 저장된 것이 없으면 그쪽 기본값과 같게 함 (app.js 의 defaults)
@@ -21,47 +22,63 @@
   const price = (t, g) => typed(t, g) || base(t, g);
   let open = "";
 
-  function rows() {
-    const T = D.transports.find(t => t.id === S.transport), cap = C.capacity(D, { ...load, transport: S.transport });
-    const bo = { ...bonus, william: T.partner && load.partner === "william" ? bonus.william : 0, guarantee: S.guarantee }, pct = C.speed(D, speed), ways = {};
-    const by = S.sort === "rate" ? r => r.rate === null ? -1e9 : r.rate : r => r.profit;
-    return D.goods.filter(g => !S.pick || (S.pick === "limited" ? g.limited : g.from === S.pick)).map(g => {
-      const way = ways[g.from] = ways[g.from] || C.travel(D, g.from, T.pace, pct), h = C.haul(D, g, cap, price, bo, way, extra);
-      h.towns.sort((a, b) => by(b) - by(a));
-      return { g, ...h, best: h.towns[0] };
-    }).sort((a, b) => by(b.best) - by(a.best));
+  const by = r => S.sort === "rate" ? r.rate : r.profit, stockOf = g => S.price["stock|" + g.name] || 0;
+  // 교역품 하나를 그 운송수단에 가득 실었을 때. 좋은 마을부터
+  function calc(g, id) {
+    const T = D.transports.find(t => t.id === id), bo = { ...bonus, william: T.partner && load.partner === "william" ? bonus.william : 0, guarantee: S.guarantee };
+    const h = C.haul(D, g, C.capacity(D, { ...load, transport: id }), price, bo, C.travel(D, g.from, T.pace, C.speed(D, speed)), extra, g.limited ? stockOf(g) : 0);
+    h.towns.sort((a, b) => by(b) - by(a));
+    return { g, ...h, best: h.towns[0] };
   }
+  const rows = () => D.goods.filter(g => !S.pick || (S.pick === "limited" ? g.limited : g.from === S.pick)).map(g => calc(g, S.transport)).sort((a, b) => by(b.best) - by(a.best));
   const cross = `<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.500 2.500l7 7M9.500 2.500l-7 7" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>`;
-  const input = (t, g) => `<span class="clearable"><input inputmode="numeric" autocomplete="off" data-price="${t}|${g.name}" aria-label="${t === "buy" ? "구매가" : t + " 시세"}" placeholder="${fmt(base(t, g))}" value="${typed(t, g) ? fmt(typed(t, g)) : ""}"><button type="button" data-clear tabindex="-1" aria-label="지우기">${cross}</button></span>`;
+  const input = (t, g) => `<span class="clearable"><input inputmode="numeric" autocomplete="off" data-price="${t}|${g.name}" aria-label="${t === "buy" ? "구매가" : t === "stock" ? "재고" : t + " 시세"}" placeholder="${t === "stock" ? "가득" : fmt(base(t, g))}" value="${typed(t, g) ? fmt(typed(t, g)) : ""}"><button type="button" data-clear tabindex="-1" aria-label="지우기">${cross}</button></span>`;
 
+  // 한정품을 싣고 남는 칸
+  function filler(r) {
+    const { slots, weight } = r.left, others = D.goods.filter(g => g.from === r.g.from && !g.limited);
+    if (slots < 1 || weight < 1) return "빈칸 없이 가득 실려요.";
+    const space = `<b>${slots}칸, 무게 ${fmt(weight)}</b>이 남아요. `;
+    if (!others.length) return space + `${r.g.from} 일반 교역품은 시세 자료가 없어서 추천하지 못해요.`;
+    const m = C.mix(others, r.left, g => { const d = price(r.best.town, g) - price("buy", g); return d > 0 ? d * mul() : d; });
+    return space + (m.best.length ? `${names(m.best)}를 더 실으면 ${fmt(m.total)}두카트를 더 벌어요.` : `${r.best.town}에서 차익이 남는 일반 교역품이 없어요.`);
+  }
   function detail(r) {
-    const top = Math.max(1, ...r.towns.map(x => S.sort === "rate" ? x.rate : x.profit));
+    const top = Math.max(1, ...r.towns.map(by)), cars = ["elephant", "alpaca", "wagon", "boat"].map(id => ({ id, r: calc(r.g, id) }));
     return `<div class="hauldetail"><p class="hint">${r.g.from}에서 ${fmt(r.qty)}개를 ${fmt(r.cost)}두카트에 사요. 한 칸에 ${r.g.stack}개, 무게 ${r.g.weight}. 오늘 시세를 입력하면 하루 동안 그 값으로 계산해요.</p>
-      <label class="field">구매가${input("buy", r.g)}</label>
-      <ol class="rank">${r.towns.map((x, n) => { const v = S.sort === "rate" ? x.rate : x.profit; return `<li class="${n ? "" : "on"}"><b>${x.town}</b><span class="bar"><i style="width:${Math.max(0, v / top * 100).toFixed(1)}%"></i></span><span class="sum${x.profit < 0 ? " loss" : ""}">${fmt(x.profit)}</span><span class="trip">약 ${Math.round(x.min)}분</span>${input(x.town, r.g)}</li>`; }).join("")}</ol></div>`;
+      <div class="fields"><label class="field">구매가${input("buy", r.g)}</label>${r.g.limited ? `<label class="field">남은 재고${input("stock", r.g)}</label>` : ""}</div>
+      ${r.g.limited ? `<p class="filler">${filler(r)}</p>` : ""}
+      <h3>운송수단 비교</h3>
+      <ol class="cars">${cars.map(c => `<li class="${c.id === S.transport ? "on" : ""}"><b>${D.transports.find(t => t.id === c.id).name}</b><span>${fmt(c.r.qty)}개</span><span>${c.r.best.town} 약 ${Math.round(c.r.best.min)}분</span><em>${fmt(c.r.best.profit)}</em><small>1분당 ${fmt(c.r.best.rate)}</small></li>`).join("")}</ol>
+      <h3>마을별 차익</h3>
+      <ol class="rank">${r.towns.map((x, n) => { const v = by(x); return `<li class="${n ? "" : "on"}"><b>${x.town}</b><span class="bar"><i style="width:${Math.max(0, v / top * 100).toFixed(1)}%"></i></span><span class="sum${x.profit < 0 ? " loss" : ""}">${fmt(x.profit)}</span><span class="trip">약 ${Math.round(x.min)}분</span>${input(x.town, r.g)}</li>`; }).join("")}</ol></div>`;
+  }
+  // 차익에 붙는 배수
+  function mul() {
+    const T = D.transports.find(t => t.id === S.transport), g0 = D.guarantees.find(x => x.id === S.guarantee);
+    return (1 + ((bonus.mastery || 0) + (bonus.harmony || 0) + (T.partner && load.partner === "william" ? bonus.william || 0 : 0) + (bonus.other || 0) + g0.trade) / 100) * (bonus.double ? 2 : 1);
   }
   // 게임 목록 순서(한정품이 맨 아래)로 놓은 그 마을의 교역품
   const goodsOf = from => { const all = D.goods.filter(g => g.from === from); return [...all.filter(g => !g.limited).reverse(), ...(S.stock ? all.filter(g => g.limited) : [])]; };
   // from 에서 to 까지 섞어 실은 결과
   function leg(from, to) {
-    const T = D.transports.find(t => t.id === S.transport), g0 = D.guarantees.find(x => x.id === S.guarantee);
-    const mul = (1 + ((bonus.mastery || 0) + (bonus.harmony || 0) + (T.partner && load.partner === "william" ? bonus.william || 0 : 0) + (bonus.other || 0) + g0.trade) / 100) * (bonus.double ? 2 : 1);
-    const r = C.mix(goodsOf(from), C.capacity(D, { ...load, transport: S.transport }), g => { const d = price(to, g) - price("buy", g); return d > 0 ? d * mul : d; }), more = r.best.length ? g0.instant || 0 : 0;
+    const T = D.transports.find(t => t.id === S.transport), g0 = D.guarantees.find(x => x.id === S.guarantee), m = mul();
+    const r = C.mix(goodsOf(from), C.capacity(D, { ...load, transport: S.transport }), g => { const d = price(to, g) - price("buy", g); return d > 0 ? d * m : d; }), more = r.best.length ? g0.instant || 0 : 0;
     return { from, to, ...r, total: r.total + more, bottomTotal: r.bottomTotal + more, min: (ways[from] = ways[from] || C.travel(D, from, T.pace, C.speed(D, speed)))[to].min };
   }
   let ways = {}; // 운송수단을 바꾸면 비움
   const names = l => l.map(x => `${x.g.name} <b>${fmt(x.qty)}개</b>`).join(", ");
   // 돌아보는 순서 비교
   function drawRoute() {
-    const box = $("route"); box.hidden = !!S.pick;
+    const box = $("route"); box.hidden = S.pick !== "";
     if (box.hidden) return;
     const R = S.route, legs = R.slice(1).map((t, i) => R[i] === t ? null : leg(R[i], t)), ok = !legs.includes(null), res = ok ? C.routes(R, leg) : null, best = ok && res.all[0], few = [...new Set(R.slice(0, -1))].filter(t => D.goods.filter(g => g.from === t).length < 5);
-    box.innerHTML = `<h2>루트 비교</h2><p class="hint">마을마다 차익이 가장 큰 조합을 사서 다음 마을에 팔아요.</p>
+    box.innerHTML = `<h2>시즌 초 등급 올리기</h2><p class="hint">실버5까지 일반교역으로 오갈 때의 차익이에요. 마을마다 차익이 가장 큰 조합을 사서 다음 마을에 팔아요.</p>
       <div class="stops">${R.map((t, i) => `<select data-stop="${i}" aria-label="${i + 1}번째 마을">${D.towns.map(x => `<option${x === t ? " selected" : ""}>${x}</option>`).join("")}</select>`).join("")}<span class="buttons">${R.length < 7 ? `<button type="button" data-route="more">마을 추가</button>` : ""}${R.length > 2 ? `<button type="button" data-route="less">마지막 삭제</button>` : ""}</span></div>
       ${ok ? `<p class="best"><b>${fmt(res.now.total)}두카트</b>, 약 <b>${Math.round(res.now.min)}분</b>, 1분당 ${fmt(res.now.rate)}</p>
       <ol class="legs">${legs.map(l => `<li><b>${l.from}에서 ${l.to}</b><span>${names(l.best) || "차익이 남는 교역품이 없어요"}</span><em>${fmt(l.total)}</em><small>약 ${Math.round(l.min)}분</small></li>`).join("")}</ol>
       ${best.rate > res.now.rate * 1.005 ? `<p class="better">같은 마을을 <b>${best.stops.join(", ")}</b> 순서로 돌면 ${fmt(best.total)}두카트, 약 ${Math.round(best.min)}분, 1분당 ${fmt(best.rate)}이에요. <button type="button" class="text" data-route="best">이 순서로 바꾸기</button></p>` : `<p class="better">같은 마을을 도는 순서 중 1분당 차익이 가장 커요.</p>`}` : `<p class="hint">같은 마을이 이어져 있어요. 다른 마을을 골라 주세요.</p>`}
-      ${few.length ? `<p class="hint">${few.join(", ")}: 한정품 시세만 있어서 한정품으로만 계산했어요.</p>` : ""}<p class="hint">일반교역 교역품 기준이에요. 상단교역(항공교역) 전용 교역품은 들어 있지 않아요.</p>`;
+      ${few.length ? `<p class="hint">${few.join(", ")}: 한정품 시세만 있어서 한정품으로만 계산했어요.</p>` : ""}<p class="hint">혼자 하는 일반교역 기준이에요. 항공교역은 교역품과 속도가 달라서 이 결과와 맞지 않아요.</p>`;
   }
 
   // 목록 전체의 시세가 있는 마을에서만: 여러 가지를 섞을 때와 아래부터 채울 때를 견줌
@@ -83,8 +100,8 @@
     const list = rows();
     drawRoute(); drawMix();
     { const c = C.capacity(D, { ...load, transport: S.transport }); $("cap").textContent = `${c.slots}칸, 무게 ${fmt(c.weight)}`; }
-    $("groups").innerHTML = [["", "전체"], ["limited", "한정품"], ...[...new Set(D.goods.map(g => g.from))].map(t => [t, t])].map(([id, t]) => `<button type="button" data-pick="${id}" aria-pressed="${S.pick === id}">${t}</button>`).join("");
-    $("sort").innerHTML = `<div class="segs" role="group" aria-label="순서">${[["rate", "1분당 차익순"], ["profit", "총 차익순"]].map(([id, t]) => `<button type="button" data-sort="${id}" data-t="${t}" aria-pressed="${S.sort === id}">${t}</button>`).join("")}</div>`;
+    $("groups").innerHTML = [["limited", "한정품"], ["", "전체"], ...[...new Set(D.goods.map(g => g.from))].map(t => [t, t])].map(([id, t]) => `<button type="button" data-pick="${id}" aria-pressed="${S.pick === id}">${t}</button>`).join("");
+    $("sort").innerHTML = `<div class="segs" role="group" aria-label="순서">${[["profit", "총 차익순"], ["rate", "1분당 차익순"]].map(([id, t]) => `<button type="button" data-sort="${id}" data-t="${t}" aria-pressed="${S.sort === id}">${t}</button>`).join("")}</div>`;
     $("when").textContent = `${D.goodsDate} 기준 시세${Object.keys(S.price).length ? `, 직접 입력 ${Object.keys(S.price).length}칸 반영` : ""}. 교역품을 누르면 마을별로 볼 수 있어요.`;
     $("list").innerHTML = `<li class="haulrow haultop" aria-hidden="true"><span>교역품</span><span>목적지</span><span class="num">적재</span><span class="num">이동</span><span class="num">차익 (두카트)</span><span class="num">1분당</span></li>` + list.map(r => `<li class="${open === r.g.name ? "open" : ""}"><button type="button" class="haulrow" data-open="${r.g.name}" aria-expanded="${open === r.g.name}"><span><b>${r.g.name}</b>${r.g.limited ? `<em class="limited">한정</em>` : ""}<small>${r.g.from} 출발</small></span><span>${r.best.town}<small>${r.best.min === null ? "" : `약 ${Math.round(r.best.min)}분`}</small></span><span class="num qty">${fmt(r.qty)}</span><span class="num">약 ${Math.round(r.best.min)}분</span><span class="num big">${fmt(r.best.profit)}</span><span class="num">${fmt(r.best.rate)}<small>1분당</small></span></button>${open === r.g.name ? detail(r) : ""}</li>`).join("");
   }
@@ -133,7 +150,7 @@
   });
   window.QUICK_GO = name => {
     const g = D.goods.find(x => x.name === name); if (!g) return;
-    S.pick = ""; open = name; draw();
+    S.pick = g.limited ? "limited" : ""; open = name; draw();
     document.querySelector(`[data-open="${name}"]`).scrollIntoView({ block: "center" });
   };
   new ResizeObserver(() => document.documentElement.style.setProperty("--top", $("strip").offsetHeight + "px")).observe($("strip"));

@@ -230,18 +230,18 @@ window.CALC = (function () {
 
   /*
     일반교역: 교역품 하나를 가득 싣고 각 마을에 팔았을 때. 보너스와 보증서는 차익에만 붙음
-    price(마을 또는 "buy", 교역품) = 시세, way = travel 의 결과, extra = 교환과 복귀에 드는 분
-    돌려주는 값: { qty, cost, towns: [{ town, sell, profit, min, rate 1분당 차익 }] }
+    stock = 살 수 있는 재고 (모르면 넣지 않음), price(마을 또는 "buy", 교역품) = 시세, way = travel 의 결과, extra = 교환과 복귀에 드는 분
+    돌려주는 값: { qty, cost, left 남는 칸과 무게, towns: [{ town, sell, profit, min, rate 1분당 차익 }] }
   */
-  function haul(data, good, cap, price, bonuses, way, extra) {
+  function haul(data, good, cap, price, bonuses, way, extra, stock) {
     const g = data.guarantees.find(x => x.id === bonuses.guarantee), buy = price("buy", good);
     const mul = (1 + ((bonuses.mastery || 0) + (bonuses.harmony || 0) + (bonuses.william || 0) + (bonuses.other || 0) + g.trade) / 100) * (bonuses.double ? 2 : 1);
-    const qty = Math.min(Math.floor(cap.weight / good.weight), cap.slots * good.stack);
+    const qty = Math.min(Math.floor(cap.weight / good.weight), cap.slots * good.stack, stock > 0 ? stock : Infinity);
     const towns = data.towns.filter(t => t !== good.from && price(t, good)).map(town => {
       const sell = price(town, good), diff = (sell - buy) * qty, profit = (diff > 0 ? diff * mul : diff) + (g.instant || 0), min = way[town] ? way[town].min : null;
       return { town, sell, profit, min, rate: min === null ? null : profit / (min + extra) };
     });
-    return { qty, cost: buy * qty, towns };
+    return { qty, cost: buy * qty, left: { slots: cap.slots - slotsFor(qty, good.stack), weight: cap.weight - qty * good.weight }, towns };
   }
 
   /*

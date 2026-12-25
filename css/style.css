@@ -332,6 +332,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px
 .haultop { color: var(--soft); font-size: 13px; min-height: 40px; background: #f7f6f8; }
 .limited { display: inline-block; margin-left: 7px; padding: 1px 7px; border-radius: 6px; background: #fff0c9; font-size: 12px; font-weight: 700; vertical-align: 1px; }
 .hauldetail { padding: 6px 12px 20px; background: var(--panel); } .hauldetail .rank li { grid-template-columns: 100px 1fr 110px 90px 120px; } .hauldetail .field { max-width: 180px; margin: 8px 0; } .hauldetail .rank input { width: 100%; text-align: right; } .hauldetail .rank .bar { background: #ebe2f3; }
+.hauldetail h3 { margin: 18px 0 4px; } .filler { margin: 10px 0 0; font-size: 14px; }
+.cars { list-style: none; margin: 0; padding: 0; } .cars li { display: grid; grid-template-columns: 110px 70px 1fr 100px 110px; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; } .cars em { font-style: normal; font-weight: 700; color: var(--ink); text-align: right; } .cars small { color: var(--soft); font-size: 13px; text-align: right; } .cars .on b { color: var(--pick); }
 .tips { margin: 34px 0 0; } .tips li { margin: 6px 0; }
 
 @media (max-width: 700px) {
@@ -364,6 +366,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px
   .hauldetail .rank input { padding-inline: 6px 24px; font-size: 14px; }
   .haulrow { grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 0; } .haulrow .num { text-align: right; } .haultop { display: none; } .haulrow .qty { display: none; }
   .haulrow span:nth-child(1) { grid-area: 1 / 1; } .haulrow span:nth-child(2) { grid-area: 2 / 1; } .haulrow span:nth-child(5) { grid-area: 1 / 2; } .haulrow span:nth-child(6) { grid-area: 2 / 2; font-size: 13px; } .haulrow span:nth-child(4) { display: none; }
+  .cars li { grid-template-columns: 1fr auto auto; gap: 2px 12px; } .cars span:nth-child(3) { grid-area: 2 / 1; color: var(--soft); font-size: 13px; } .cars small { grid-area: 2 / 2 / 3 / 4; }
   .hauldetail { margin: 0 -16px; padding: 6px 16px 18px; } .hauldetail .rank li { grid-template-columns: 72px 1fr 74px 96px; } .hauldetail .rank .field, .hauldetail .rank .clearable { grid-column: 4; grid-row: 1 / 3; }
   .compact #hero { height: 150px; } .compact .walker { width: 170px; } .compact .land { left: -520px; }
   .market .kind { display: none; } .market .cnt { width: 60px; } .market .num:not(.cnt) { width: 112px; } .market th.num, .market td.num { padding-right: 6px; } .market.gear .num:not(.cnt) { width: 104px; } .market.gear .cnt { width: 46px; }
