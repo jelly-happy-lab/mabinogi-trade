@@ -136,6 +136,7 @@
     $("list").innerHTML = `<li class="haulrow haultop" aria-hidden="true"><span>교역품</span><span>목적지</span><span class="num">적재</span><span class="num">이동</span><span class="num">차익 (두카트)</span><span class="num">1분당</span></li>` + list.map(r => `<li class="${open === r.g.name ? "open" : ""}"><button type="button" class="haulrow" data-open="${r.g.name}" aria-expanded="${open === r.g.name}"><span><b>${r.g.name}</b>${r.g.limited ? `<em class="limited">한정</em>` : ""}<small>${r.g.from} 출발</small></span><span>${r.best.town}<small>${mins(r.best.min)}</small></span><span class="num qty">${fmt(r.qty)}</span><span class="num">${mins(r.best.min)}</span><span class="num big">${fmt(r.best.profit)}</span><span class="num">${r.best.rate === null ? "" : `${fmt(r.best.rate)}<small>1분당</small>`}</span></button>${open === r.g.name ? detail(r) : ""}</li>`).join("");
   }
   function buildSet() {
+    SCENE.pull(carNow());
     const sel = (k, label, list) => `<label class="field">${label}<select data-set="${k}">${list.map(([v, t]) => `<option value="${v}"${S[k] === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
     $("set").innerHTML = sel(party() ? "car" : "transport", `<span>운송수단 <small id="cap"></small></span>`, [...(party() ? [["ship", "비행범선 (항공)"]] : []), ...D.transports.map(t => [t.id, party() ? `${t.name} (행군)` : t.name])]) + sel("guarantee", "보증서", D.guarantees.map(g => [g.id, g.trade ? `${g.name} (+${g.trade}%)` : g.name]));
   }

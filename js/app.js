@@ -383,7 +383,7 @@
     L.filter(l => l.qty > 0 && l.item.post === here).sort((a, b) => b.item.tier - a.item.tier).forEach(l => {
       for (let n = l.qty; n > 0 && boxes.length < 60; n -= l.item.stack) boxes.push({ tier: l.item.tier, count: Math.min(n, l.item.stack) });
     });
-    SCENE.cargo(boxes, cap.slots);
+    SCENE.cargo(boxes, cap.slots); SCENE.pull(S.load.transport);
     // 풍경은 보고 있는 교역소. 전체를 볼 때는 첫 교역소
     SCENE.place(here);
 
