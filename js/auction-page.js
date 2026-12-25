@@ -98,10 +98,10 @@
     $("sideOpen").textContent = used ? `상세 검색 ${used}` : "상세 검색";
     $("sideDone").textContent = `${fmt(rows.length)}건 보기`;
     const item = only && data.item && data.item.rows.find(i => i.name === only), listed = only ? data.gear.rows.filter(i => i.name === only) : [], rest = item ? item.n - listed.reduce((n, i) => n + i.n, 0) : 0;
-    $("only").innerHTML = only ? `<button type="button" class="text" data-act="back">${back} 목록으로</button><b>${esc(only)}</b><span>${item ? `매물 ${fmt(item.n)}건, 최저 ${fmt(item.min)}골드` : ""}${rest > 0 && !listed.some(i => i.plain) ? `. ${fmt(rest)}건은 옵션이 없거나 아직 모으지 못했어요` : ""}</span>` : "";
+    $("only").innerHTML = only ? `<button type="button" class="text" data-act="back">${back} 목록으로</button><b>${esc(only)}</b><span>${item ? `매물 ${fmt(item.n)}건, 최저 ${fmt(item.min)}골드` : ""}${rest > 0 && !listed.some(i => i.plain) ? `. ${fmt(rest)}건은 옵션이 없거나 수집 전이에요` : ""}</span>` : "";
     const d = data[tab], bad = tab === "dye" && $("tint").value.trim() && !A.readColor($("tint").value);
     $("searchMsg").textContent = !d ? (ready ? "경매장 시세를 불러오지 못했어요. 잠시 후 새로고침해 주세요." : "경매장 시세를 불러오는 중이에요.")
-      : bad ? "색상 코드는 #FF9EBB 또는 255,158,187처럼 입력해 주세요." : `${when(d.updated)}에 모은 시세${tab === "gear" && d.missing.length ? `. 아직 모으지 못한 분류: ${d.missing.join(", ")}` : ""}`;
+      : bad ? "색상 코드는 #FF9EBB 또는 255,158,187처럼 입력해 주세요." : `${when(d.updated)} 기준 시세${tab === "gear" && d.missing.length ? `. 수집 전 분류: ${d.missing.join(", ")}` : ""}`;
     $("found").innerHTML = !d || bad ? "" : rows.length ? `<table class="market ${tab}"><thead><tr>${head("name", tab === "gear" ? "장비" : tab === "dye" ? "염색 앰플" : "아이템")}${tab === "dye" || only ? "" : head("cat", "분류", "kind")}${head("min", tab === "gear" ? "가격" : "최저가", "num")}${tab === "gear" && !only ? "" : head("n", "매물", "num cnt")}</tr></thead><tbody>${rows.slice(0, more).map(row).join("")}</tbody></table>${rows.length > more ? `<div class="buttons more"><button type="button" data-act="more">더 보기 (${fmt(rows.length - more)}건)</button></div>` : ""}`
       : `<p>조건에 맞는 매물이 없어요.</p>`;
     drawDetail();

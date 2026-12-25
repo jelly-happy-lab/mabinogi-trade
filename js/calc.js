@@ -204,6 +204,15 @@ window.CALC = (function () {
     }).sort((a, b) => b.full - a.full || (a.full ? b.ducats - a.ducats : b.have - a.have));
   }
 
+  /*
+    목적지 추천: 교역품 전부의 시세를 아는 마을끼리만 견줌. 기본 목적지(base)의 시세도 모두 알아야 추천함
+    일부만 입력했을 때 우연히 채워진 마을을 추천하지 않게 하려는 것. 추천할 수 없으면 null
+  */
+  function bestTown(data, items, priceAt, bonuses, base) {
+    const full = compare(data, items.map(item => ({ item, qty: item.limit })), priceAt, bonuses).filter(r => r.full);
+    return full.some(r => r.town === base) ? full[0].town : null;
+  }
+
   // 게임 창에서 옮긴 글을 마을별 숫자로. "코르 1,234 시즌 두카트"처럼 마을 이름이 있으면 그 마을에, 숫자만 있으면 from 부터 차례대로
   function readTowns(data, text, from) {
     const out = {}, lines = String(text).split(/\r?\n/), num = t => { const m = t.match(/\d[\d,]*/); return m ? Number(m[0].replace(/,/g, "")) : null; };
@@ -316,5 +325,5 @@ window.CALC = (function () {
     return got ? { price: Math.ceil(sum / got), enough: rest <= 0 } : null;
   }
 
-  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  return { itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, bestTown, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();
