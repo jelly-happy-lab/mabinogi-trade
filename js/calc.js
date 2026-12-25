@@ -472,5 +472,12 @@ window.CALC = (function () {
     return { days: p.length, last, low: Math.min(...p), high: Math.max(...p), gap: before.length < 3 ? null : Math.round((last / avg - 1) * 100) };
   }
 
-  return { trend, itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, erinn, rareAt, rareOpened, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
+  /* 재료를 모으러 갈 곳. 농장 작물은 탈틴 농장, 획득처가 없고 상점에서 팔면 상점 */
+  function placeOf(data, name) {
+    if (data.crops[name]) return "탈틴 농장";
+    const text = data.from[name] ? data.from[name][0] : data.shop.includes(name) ? "구매" : "?";
+    return data.places.find(p => p[1].test(text))[0];
+  }
+
+  return { placeOf, trend, itemsOf, defaultMode, isSeason, needs, buyPrice, capacity, material, itemCost, bonus, bestLoad, bestFill, tierLoad, summary, compare, prepAll, canMake, make, haul, mix, routes, restock, erinn, rareAt, rareOpened, travel, sailsIn, bestTown, choose, readTowns, total, week, prep, byPost, goldRate, speed, slotsFor };
 })();

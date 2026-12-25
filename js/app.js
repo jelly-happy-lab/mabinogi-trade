@@ -410,11 +410,16 @@
     return `${gap ? `<b class="${other ? "loss" : ""}">${best === "craft" ? "제작" : "구입"} 시 ${fmt(gap)}골드 저렴</b>` : "구매가와 제작비가 같음"}<br>구매가 ${fmt(c.buy)}, 제작비 ${fmt(c.craft)}`;
   }
 
-  const VIEWS = [["skill", "스킬별"], ["post", "교역소별"], ["method", "조달 방식별"]];
+  const VIEWS = [["skill", "스킬"], ["post", "교역소"], ["place", "수급처"], ["method", "조달"]];
   function prepGroups(rows, L) {
     if (S.prep.view === "post") {
       const how = Object.fromEntries(rows.map(r => [r.name, r.method]));
       return C.byPost(L, S.have).map(g => ({ ...g, rows: g.rows.map(r => ({ ...r, method: how[r.name] })) }));
+    }
+    // 수급처: 만들 재료는 빼고, 모으거나 살 재료만 갈 곳으로 묶음
+    if (S.prep.view === "place") {
+      const list = rows.filter(r => r.method !== "craft").map(r => ({ ...r, before: 0, upto: r.need, at: r.method === "buy" ? "경매장" : C.placeOf(D, r.name) }));
+      return ["탈틴 농장", ...D.places.map(p => p[0]), "경매장"].map(t => ({ id: t, title: t, rows: list.filter(r => r.at === t) })).filter(g => g.rows.length);
     }
     const groups = [], first = "탈틴 농장", last = ["상점 재료", "그 밖의 재료"];
     rows.forEach(r => {
@@ -429,7 +434,7 @@
   }
 
   // 묶음을 대표하는 그림. 교역소는 풍경, 생산 스킬은 그 스킬로 만드는 재료
-  const GROUP_ICON = { "탈틴 농장": "탈틴 농장 블랙베리", "매직 크래프트": "실리엔", "목공": "고급 나무장작", "방직": "굵은 실뭉치", "요리": "새우 조련 미끼", "제련": "은판", "제분": "밀가루", "포션 조제": "생명력 500 포션", "핀즈 크래프트": "조화의 코스모스 퍼퓸", "필기구 크래프트": "마법의 깃털펜", "합성": "빤짝이 종이", "핸디크래프트": "건초 더미", "힐웬 공학": "스핀 기어", "상점 재료": "설탕", "그 밖의 재료": "블러디 허브", "제작": "고급 옷감", "구매": "금괴", "직접 획득": "싱싱한 풀" };
+  const GROUP_ICON = { "희귀 채집물": "산딸기", "실리엔 생태 보호 지구": "실리엔 결정", "힐웬 광산": "무른 힐웬 광석 조각", "스카하": "하얀색 수정", "아르바이트": "네잎 클로버", "던전과 그림자 미션": "고대 정령의 화석 조각", "상점": "설탕", "가공과 합성": "금괴", "마을과 필드 채집": "베이스 허브", "몬스터와 열기구": "와이번의 발톱", "경매장": "금괴", "탈틴 농장": "탈틴 농장 블랙베리", "매직 크래프트": "실리엔", "목공": "고급 나무장작", "방직": "굵은 실뭉치", "요리": "새우 조련 미끼", "제련": "은판", "제분": "밀가루", "포션 조제": "생명력 500 포션", "핀즈 크래프트": "조화의 코스모스 퍼퓸", "필기구 크래프트": "마법의 깃털펜", "합성": "빤짝이 종이", "핸디크래프트": "건초 더미", "힐웬 공학": "스핀 기어", "상점 재료": "설탕", "그 밖의 재료": "블러디 허브", "제작": "고급 옷감", "구매": "금괴", "직접 획득": "싱싱한 풀" };
   const groupIcon = id => ICONS.post(id || "all") || ICONS.of(GROUP_ICON[id] || "");
   // 재료 하나의 조달 방식 고르기. r = { name, method }
   function modeSelect(r) {
